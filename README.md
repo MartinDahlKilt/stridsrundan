@@ -1,4 +1,11 @@
-# Stridsrundan – a combat simulator for Drakar och Demoner
+# Stridsrundan – tools for Drakar och Demoner
+
+The front page offers two sections:
+
+- **Character creation** – a guided, page-by-page builder following the basic rules with the advanced rules of *Krigarens*, *Magikerns* and *Tjuvar och Lönnmördares* handböcker (BP levels, 50 professions, special-ability tables, sight/hearing, every skill, spells and MH sub-schools). Remaining BP (and later EP and money) are always shown; going back and changing an earlier choice warns about the later pages it breaks and can clean them up. Export to JSON (and load it back) or send the character straight to the simulator. Rules: [docs/character-creation-rules.md](docs/character-creation-rules.md). The draft is kept in localStorage.
+- **Combat simulation** – described below.
+
+## Combat simulator
 
 A turn-based combat simulator for the old Swedish RPG *Drakar och Demoner*, using the detailed combat rules from
 *Krigarens Handbok* (with the basic rules where KH is silent). Two fighters start 20 m apart on a top-down grid; at
@@ -52,7 +59,10 @@ src/engine/   rules engine (pure TypeScript, no DOM)
   session.ts    drives a fight; stops when a human must decide
   rules.ts      switchable rule interpretations (see combat-rules §20)
 src/data/     weapons, armour, tables, critical and fumble tables, spells, presets
-src/ui/       React UI (setup screen, battlefield, decision panel, log)
+src/ui/       React UI (front page, setup screen, battlefield, decision panel, log)
+  creation/     the character-creation wizard pages
+src/creation/ character builder engine: state model, derivation (BP/EP, skills, spells), validation, export
+src/data/creation/  creation rules data: tables, professions, skills, ability tables, spells, prices, archetypes
 scripts/sim.ts  headless runner
 tests/        Vitest tests
 ```

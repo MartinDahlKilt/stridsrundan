@@ -45,7 +45,7 @@ export const WEAPON_GROUP_NAMES: Record<WeaponGroup, string> = {
 };
 
 /** Weapon-group attributes (I 4348). */
-const GROUP_ATTRIBUTE: Record<WeaponGroup, Attribute> = {
+export const GROUP_ATTRIBUTE: Record<WeaponGroup, Attribute> = {
   dagger: 'SMI',
   sword1h: 'STY',
   blunt1h: 'STY',

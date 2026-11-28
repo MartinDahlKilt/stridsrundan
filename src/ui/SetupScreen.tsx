@@ -28,6 +28,10 @@ interface Props {
   customs: CustomCharacter[];
   onCustomsChange: (list: CustomCharacter[]) => void;
   onStart: (c: FightConfig) => void;
+  /** Back to the front page. */
+  onHome?: () => void;
+  /** A message shown above the line-up (e.g. a character arriving from the builder). */
+  notice?: string | null;
 }
 
 const MAX_PER_SIDE = 6;
@@ -43,7 +47,7 @@ function withPositions(list: FighterSetup[], map: BattleMap, grid: Grid): Fighte
 
 const randomSeed = () => Math.floor(Math.random() * 1e6);
 
-export function SetupScreen({ initial, customs, onCustomsChange, onStart }: Props) {
+export function SetupScreen({ initial, customs, onCustomsChange, onStart, onHome, notice }: Props) {
   const [seed, setSeed] = useState<number>(initial?.seed ?? randomSeed());
   const [rules, setRules] = useState<Partial<RulesConfig>>(initial?.rules ?? {});
   const [mapSpec, setMapSpec] = useState<MapSpec>(initial?.map ?? { ...DEFAULT_MAP_SPEC, seed: randomSeed() });
@@ -129,6 +133,11 @@ export function SetupScreen({ initial, customs, onCustomsChange, onStart }: Prop
   return (
     <div className="setup">
       <header className="setup-header">
+        {onHome && (
+          <button className="small home-link" onClick={onHome}>
+            ← Front page
+          </button>
+        )}
         <h1>Stridsrundan</h1>
         <p className="subtitle">a combat simulator for Drakar och Demoner</p>
         <div className="ornament" aria-hidden="true">❦</div>
@@ -138,6 +147,7 @@ export function SetupScreen({ initial, customs, onCustomsChange, onStart }: Prop
         </p>
       </header>
 
+      {notice && <p className="notice sheet">{notice}</p>}
       <div className="setup-sides">
         {[0, 1].map((team) => {
           const list = fighters.filter((f) => f.team === team);
