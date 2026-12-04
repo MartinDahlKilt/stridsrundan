@@ -5,6 +5,7 @@ import { itemName, itemValue, listPrice, marketShare } from '../simulation/gear'
 import { forgeDays, isSized, qualityName, stock, variantId, wareStats } from '../simulation/smithy';
 import { armourDef } from '../../data/armour';
 import { itemDef } from '../../data/items';
+import { weaponFV } from '../../engine/character';
 
 const RACE = { human: 'Human', elf: 'Elf', dwarf: 'Dwarf', halfelf: 'Half-elf' } as const;
 
@@ -19,9 +20,14 @@ export function SmithDialog({ game, smithId, onClose }: { game: OverworldGame; s
   const [forWho, setForWho] = useState(members[0]?.id ?? '');
   const [equipNow, setEquipNow] = useState(true);
   const [quality, setQuality] = useState<Record<string, QualityId | ''>>({});
-  const wares = stock(game, smith);
+  const [showAll, setShowAll] = useState(false);
   const member = members.find((m) => m.id === forWho);
   const sheet = member && game.sheetOf(member);
+  const all = stock(game, smith);
+  // Weapons: by default only those the chosen hero has a skill in.
+  const skilled = (def: string) => (sheet?.skills[def] ?? 0) > 0;
+  const wares = smith.craft === 'weapons' && !showAll ? all.filter((w) => skilled(w.def)) : all;
+  const hidden = all.length - wares.length;
   const gold = game.state.party.gold;
   const share = marketShare(site);
   const sellable = (game.state.inventory ?? []).filter((it) => (smith.craft === 'weapons' ? it.kind === 'weapon' : it.kind === 'armour'));
@@ -54,10 +60,22 @@ export function SmithDialog({ game, smithId, onClose }: { game: OverworldGame; s
           <label className="small" style={{ flexDirection: 'row', alignItems: 'center', gap: '0.3em' }}>
             <input type="checkbox" checked={equipNow} onChange={(e) => setEquipNow(e.target.checked)} /> Equip it at once
           </label>
+          {smith.craft === 'weapons' && (
+            <label className="small" style={{ flexDirection: 'row', alignItems: 'center', gap: '0.3em' }}>
+              <input type="checkbox" checked={showAll} onChange={(e) => setShowAll(e.target.checked)} /> Show all weapons
+            </label>
+          )}
           <p className="small">
             {gold} sm{sheet && smith.craft === 'armour' ? ` · body armour is made for ${member!.name}'s STO ${sheet.attributes.STO}` : ''}
           </p>
         </div>
+        {smith.craft === 'weapons' && !showAll && (
+          <p className="small muted">
+            {wares.length
+              ? `Weapons ${member?.name ?? ''} is skilled with${hidden ? ` (${hidden} more under “Show all weapons”)` : ''}.`
+              : `${member?.name ?? 'This hero'} has no skill in any weapon ${smith.name} makes. Tick “Show all weapons” to see the whole stock.`}
+          </p>
+        )}
         <div className="ow-train-table">
           <table className="ow-watch">
             <thead>
@@ -96,7 +114,10 @@ export function SmithDialog({ game, smithId, onClose }: { game: OverworldGame; s
                         <span className="muted">standard</span>
                       )}
                     </td>
-                    <td className="small">{wareStats(w.kind, id)}</td>
+                    <td className="small">
+                      {wareStats(w.kind, id)}
+                      {w.kind === 'weapon' && sheet && <span className={skilled(w.def) ? '' : 'muted'}> · FV {weaponFV(sheet, w.def)}</span>}
+                    </td>
                     <td className="ow-nowrap">
                       {price} sm{days ? <span className="muted small"> +{upkeep} board</span> : ''}
                     </td>
