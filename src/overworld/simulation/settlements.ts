@@ -5,6 +5,7 @@ import { centreOf, hexDistance } from '../world/hex';
 import { Rng, hash32 } from '../world/rng';
 import { dayOf, type Quest, type Site, type SiteKind } from '../world/types';
 import type { OverworldGame } from './game';
+import { previewConversion } from './experience';
 import { isWater } from './movement';
 
 /**
@@ -202,11 +203,20 @@ export function servicesAt(g: OverworldGame, s: Site): Service[] {
     const restLabel = s.kind === 'outpost' ? 'Bunk with the garrison' : s.culture === 'elves' ? 'Rest under the Elves’ protection' : s.kind === 'mine' ? 'Sleep in the dwarves’ guest hall' : 'Rest at the inn';
     out.push({ id: 'rest', group: 'rest', label: restLabel, detail: s.kind === 'outpost' ? '10 hours. Heals half of your wounds.' : '10 hours. Heals all wounds, restores PSY.', cost: price, disabled: gold(price) });
     const week = weekPrice(s) * p.members.length;
+    // Would the week raise anything? (Bonus points are placed in the dialog, so they are only mentioned.)
+    const ready = p.members.flatMap((m) => {
+      const base = g.baseSheetOf(m);
+      const raises = base ? previewConversion(m, base) : [];
+      return raises.length ? [`${m.name}: ${raises.map((r) => `${r.name} ${r.from} → ${r.to}`).join(', ')}`] : [];
+    });
+    const bonus = p.members.reduce((n, m) => n + (m.bonusEp ?? 0), 0);
     out.push({
       id: 'train',
       group: 'rest',
-      label: 'Rest a week and train',
-      detail: 'Seven days at the inn, meals included. Heals everyone and turns experience points into skill values (I 4576).',
+      label: ready.length ? 'Rest a week and train ✦ skills ready to improve' : 'Rest a week and train',
+      detail: `Seven days at the inn, meals included. Heals everyone and turns experience points into skill values (I 4576). ${
+        ready.length ? `Will improve – ${ready.join('; ')}.` : 'Nobody has enough experience yet to raise a skill.'
+      }${bonus ? ` ${bonus} bonus point${bonus === 1 ? '' : 's'} to place.` : ''}`,
       cost: week,
       disabled: gold(week),
     });

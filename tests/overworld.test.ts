@@ -765,3 +765,15 @@ describe('masters (I 4532–4561, KH 2791)', () => {
     expect(unknown()).toBe(before - 1);
   });
 });
+
+describe('rest a week and train – the service tells whether a raise is ready', () => {
+  it('says nobody is ready, then names the raise once there is enough EP', () => {
+    const g = newGame();
+    const city = g.currentSite()!;
+    const train = () => servicesAt(g, city).find((s) => s.id === 'train')!;
+    expect(train().detail).toMatch(/Nobody has enough experience/);
+    g.state.party.members.find((m) => m.characterId === 'ranger')!.ep = { track: 6 };
+    expect(train().label).toMatch(/ready to improve/);
+    expect(train().detail).toMatch(/Ranger: Spåra 14 → 15/);
+  });
+});
