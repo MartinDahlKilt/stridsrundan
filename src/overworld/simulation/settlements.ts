@@ -3,10 +3,11 @@ import { hireCost } from '../adapters/character';
 import { SHIP_NAMES } from '../generation/names';
 import { centreOf, hexDistance } from '../world/hex';
 import { Rng, hash32 } from '../world/rng';
-import { dayOf, type Quest, type Site, type SiteKind } from '../world/types';
+import { dayOf, type AnimalKind, type Quest, type Site, type SiteKind } from '../world/types';
 import type { OverworldGame } from './game';
 import { raceDef } from '../../data/races';
 import { localCompanions } from './companions';
+import { animalsForSale, hoardItem, itemName } from './gear';
 import { previewConversion } from './experience';
 import { isWater } from './movement';
 
@@ -14,7 +15,7 @@ import { isWater } from './movement';
  * What the party can do at a site: inns, markets, hiring, contract boards, harbours and ferries in friendly
  * settlements; counsel at wizard towers; exploring ruins; assaulting camps; searching what has been cleared.
  */
-export type ServiceGroup = 'rest' | 'market' | 'hire' | 'masters' | 'contracts' | 'travel' | 'lore' | 'danger' | 'loot';
+export type ServiceGroup = 'rest' | 'market' | 'animals' | 'hire' | 'masters' | 'contracts' | 'travel' | 'lore' | 'danger' | 'loot';
 
 export interface Service {
   id: string;
@@ -207,10 +208,10 @@ export function servicesAt(g: OverworldGame, s: Site): Service[] {
   const day = dayOf(st.time);
 
   if (isFriendlySettlement(s)) {
-    const price = innPrice(s, p.members.length);
+    const price = innPrice(s, p.members.length) + g.stabling(1);
     const restLabel = s.kind === 'outpost' ? 'Bunk with the garrison' : s.culture === 'elves' ? 'Rest under the Elves’ protection' : s.kind === 'mine' ? 'Sleep in the dwarves’ guest hall' : 'Rest at the inn';
     out.push({ id: 'rest', group: 'rest', label: restLabel, detail: s.kind === 'outpost' ? '10 hours. Heals half of your wounds.' : '10 hours. Heals all wounds, restores PSY.', cost: price, disabled: gold(price) });
-    const week = weekPrice(s) * p.members.length;
+    const week = weekPrice(s) * p.members.length + g.stabling(7);
     // Would the week raise anything? (Bonus points are placed in the dialog, so they are only mentioned.)
     const ready = p.members.flatMap((m) => {
       const base = g.baseSheetOf(m);
@@ -259,6 +260,18 @@ export function servicesAt(g: OverworldGame, s: Site): Service[] {
     out.push({ id: 'counsel', group: 'lore', label: 'Seek the wizard’s counsel', detail: 'The wizard shows you the lands around from the tower’s top, names the places of note, and restores your spirits (PSY).', cost: PRICES.counsel, disabled: sst.lastService !== undefined && day - sst.lastService < 3 ? 'The wizard is not to be disturbed again so soon' : gold(PRICES.counsel) });
     out.push({ id: 'herbs', group: 'market', label: 'Buy a healing draught', cost: herbPrice(s), disabled: gold(herbPrice(s)) });
   }
+  // The horse market (III 3610–3640).
+  for (const a of animalsForSale(s))
+    out.push({
+      id: `buy:${a.kind}`,
+      group: 'animals',
+      label: `Buy a ${a.name.toLowerCase()} (${a.sv})`,
+      detail: a.mount
+        ? `A mount for ${a.kind === 'pony' ? 'anyone – small folk can only ride ponies' : 'anyone over STO 9'}; carries ${a.packKg} kg besides its rider. With saddle and bridle. Stabling ${a.stable} sm a night.`
+        : `A pack animal that carries ${a.packKg} kg. With saddlebags. Stabling ${a.stable} sm a night.`,
+      cost: a.price,
+      disabled: gold(a.price),
+    });
   // Masters who teach (simulation/training.ts) – the dialog handles the rest.
   for (const m of g.world.masters.filter((x) => x.siteId === s.id))
     out.push({
@@ -372,6 +385,9 @@ export function perform(g: OverworldGame, s: Site, id: string): void {
     }
     case 'master':
       break; // handled by the training dialog
+    case 'buy':
+      g.buyAnimal(arg as AnimalKind);
+      break;
     case 'train':
       g.restWeek(weekPrice(s));
       break;
@@ -437,6 +453,12 @@ export function perform(g: OverworldGame, s: Site, id: string): void {
           ? g.rng.pick(['an ancient crown set with dull garnets', 'a casket of old-kingdom coins', 'grave-goods of gold and amber', 'a chest of tarnished silver plate'])
           : g.rng.pick(['a strongbox of stolen coin', 'plunder from a dozen raids', 'a merchant’s missing purse']);
       g.log(`Searching ${s.name} you find ${found}: ${gold} sm${herbs ? ' and healing herbs' : ''}.`, 'good');
+      // Old gear in the hoard: more of it in the bigger places.
+      const items = Array.from({ length: g.rng.int(0, Math.min(3, s.level)) }, () => hoardItem(g, g.rng));
+      if (items.length) {
+        (st.inventory ??= []).push(...items);
+        g.log(`Among the hoard: ${items.map(itemName).join(', ')}.`, 'good');
+      }
       break;
     }
   }

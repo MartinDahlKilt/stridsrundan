@@ -116,7 +116,7 @@ export function weeklyCost(g: OverworldGame, plan: TrainingPlan): number {
     const sheet = m && g.sheetOf(m);
     if (sheet) fees += weeklyFee(master, sheet, alone);
   }
-  return fees + BOARD * g.state.party.members.length;
+  return fees + BOARD * g.state.party.members.length + g.stabling(7);
 }
 
 /** One week's two rolls for a student. Returns the EP earned and a log fragment. */

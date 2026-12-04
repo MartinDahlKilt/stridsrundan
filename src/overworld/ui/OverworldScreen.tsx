@@ -10,6 +10,7 @@ import { BattleView } from './BattleView';
 import { CampDialog } from './CampDialog';
 import { TrainingDialog } from './TrainingDialog';
 import { MasterDialog } from './MasterDialog';
+import { InventoryDialog } from './InventoryDialog';
 import { EncounterDialog, OutcomeDialog } from './Dialogs';
 import { MapView } from './MapView';
 import { Minimap } from './Minimap';
@@ -84,6 +85,7 @@ export function OverworldScreen({ customs, onHome, characters, combat }: Props) 
   const [campDialog, setCampDialog] = useState<'camp' | 'roster' | null>(null);
   const [training, setTraining] = useState<Site | null>(null);
   const [masterDialog, setMasterDialog] = useState<string | null>(null);
+  const [inventory, setInventory] = useState(false);
   const [fast, setFast] = useState(false);
   const [help, setHelp] = useState(true);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -162,7 +164,7 @@ export function OverworldScreen({ customs, onHome, characters, combat }: Props) 
     if (!game) return;
     const key = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement)?.tagName;
-      if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA' || battle || newWorld || campDialog || training || masterDialog || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA' || battle || newWorld || campDialog || training || masterDialog || inventory || e.ctrlKey || e.metaKey || e.altKey) return;
       const k = e.key.toLowerCase();
       const cam = renderer?.camera;
       if (k in KEY_DIRS && !game.state.encounter) {
@@ -193,7 +195,7 @@ export function OverworldScreen({ customs, onHome, characters, combat }: Props) 
     };
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
-  }, [game, renderer, battle, newWorld, campDialog, training, masterDialog, travelling, selected, travelTo]);
+  }, [game, renderer, battle, newWorld, campDialog, training, masterDialog, inventory, travelling, selected, travelTo]);
 
   const memberNames = (): Names => Object.fromEntries((game?.state.party.members ?? []).map((m) => [m.id, m.name]));
 
@@ -347,7 +349,7 @@ export function OverworldScreen({ customs, onHome, characters, combat }: Props) 
           {game && <MapView game={game} active={!battle} options={options} onRenderer={onRenderer} onPick={onPick} onHover={onHover} />}
           {game && (
             <div className="ow-hud-left">
-              <PartyPanel game={game} />
+              <PartyPanel game={game} onInventory={() => setInventory(true)} />
               <Minimap game={game} renderer={renderer} version={version} />
             </div>
           )}
@@ -380,6 +382,7 @@ export function OverworldScreen({ customs, onHome, characters, combat }: Props) 
             </div>
           )}
           {game && !battle && game.state.encounter && <EncounterDialog game={game} onFight={fight} onAuto={auto} onEvade={() => game.evade()} />}
+          {game && inventory && <InventoryDialog game={game} onClose={() => setInventory(false)} />}
           {game && masterDialog && <MasterDialog game={game} masterId={masterDialog} onClose={() => setMasterDialog(null)} />}
           {game && training && <TrainingDialog game={game} site={training} onClose={() => setTraining(null)} />}
           {game && campDialog && <CampDialog game={game} mode={campDialog} onClose={() => setCampDialog(null)} />}

@@ -206,6 +206,28 @@ Generating the large world (256 × 192 hexes) takes about 0.6 s, and the first m
   - **Starting values:** new secondary skills start at 0; an unlearned weapon starts at half the best FV in its
     group (§2.7).
   - **After training:** the stay counts as a week's rest, so EP from the road are converted too.
+- **Loot, gear and the pack** (`simulation/gear.ts`).
+  - **Loot.** Defeated enemies leave weapons and armour. Leaders and veterans (warlord, black orc brute, outlaw
+    captain, sorcerer) almost always leave theirs. Cleared camps and ruins hold hoards of old gear. Everything
+    goes into a shared pack, and can be equipped, sold at markets (half the list price, a third in villages) or
+    dropped.
+  - **Sizes.** Body armour keeps the STO of its owner, or 3T6+1 when found in a hoard (TL 4723). It fits within
+    ±2 STO, a house rule. Equipped gear replaces the sheet's equipment (`PartyMember.gear`), so it counts in
+    fights, including armour weight by size and the load penalty.
+  - **Burden** (III 3368–3390). Everyone carries STY kg freely, and worn armour counts at half its weight. The
+    pack holds loot, rations (0.5 kg each) and coin (200 coins per kg, reckoned as gold coins). Animals carry it
+    first and the rest is shared by STY. The rules' bands (−1, −2, −4, −6, −8) slow the march to the most loaded
+    hero's movement. Over 6×STY the company can't move.
+- **Horses and pack animals.**
+  - **Prices** (III 3610–3640, with tack): donkey 1 930, pony 2 560, riding horse 3 060, mule 3 780, draught
+    horse 5 030, warhorse 7 060 sm. Stabling is 6–15 sm a night, paid at inns, during a week's rest and in
+    training.
+  - **Loads.** An animal carries 2×STY without slowing (KH 1999; STY from II 2001). Pack animals carry 40–64 kg.
+    A riding animal carries its rider plus saddlebags.
+  - **Speed.** A fully mounted company travels a fifth faster on roads and open ground: 25 km instead of 20 km a
+    day (II 370). Small folk (STO 9 or less) ride ponies. Every rider makes a daily Rida roll at +10, and a
+    failure is a fall.
+  - **Routs.** A rout loses about half the animals and the pack.
 - **Money and prices.** Money is counted in silver coins (sm; 10 sm = 1 gm), like the rest of the app. Prices come
   from the price list in the basic rules (III, *Utrustning*), in `PRICES` in `simulation/settlements.ts`: a day's
   ration (*skeppsskorpor*) 2 sm, a bed in the common room (*sovsal*) 10 sm per person (8 sm in villages and mines),

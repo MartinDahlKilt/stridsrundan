@@ -1,4 +1,5 @@
 import { raceDef } from '../../data/races';
+import { rollSkill } from '../../engine/skill';
 import type { CharacterSheet } from '../../engine/types';
 import { isElf, isScout, seesInDark, stealthOf, type CharacterProvider } from '../adapters/character';
 import type { CombatAdapter, CombatOutcome, EncounterRequest } from '../adapters/combat';
@@ -23,6 +24,20 @@ import {
 } from '../world/types';
 import { checkRaid, planWatch, sleepNeed, suggestWatch, watchName, type WatchPlan } from './camp';
 import { bandEncounter, rollWandering, roadEvent, siteEncounter } from './encounters';
+import {
+  ANIMALS,
+  burden,
+  equip,
+  itemName,
+  itemValue,
+  lootFrom,
+  marketShare,
+  newAnimal,
+  rideFv,
+  ridingFactor,
+  unequip,
+  type InvItemRef,
+} from './gear';
 import { convertEp, earnEp, epSleepNeed, skillInfo, skillName, withImprovements, type Raise } from './experience';
 import { lesson, weekRolls, weeklyCost, type TrainingPlan } from './training';
 import { MARCH_FORAGE_HOURS, MARCH_SLOWDOWN, fishBlocked, huntBlocked, huntRoles, rollFishing, rollHunt, type ForageResult } from './foraging';
@@ -210,7 +225,7 @@ export class OverworldGame {
   /** The member's sheet with the skills raised through experience. */
   sheetOf(m: PartyMember): CharacterSheet | null {
     const s = this.characterSheet(m.characterId);
-    return s ? withImprovements(s, m.improved) : null;
+    return s ? withImprovements(m.gear ? { ...s, equipment: m.gear } : s, m.improved) : null;
   }
 
   /** The sheet as the character provider has it (without overworld raises). */
@@ -320,7 +335,7 @@ export class OverworldGame {
     const st = this.state;
     const p = st.party;
     if (st.encounter || st.gameOver || p.aboard) return [];
-    p.gold -= costPerHead * p.members.length;
+    p.gold -= costPerHead * p.members.length + this.stabling(7);
     p.route = [];
     this.log('The company takes rooms for a week of rest.', 'settlement');
     // Meals at the inn: the company's own rations are spared.
@@ -426,6 +441,85 @@ export class OverworldGame {
     this.updateSight();
     this.changed();
     return weeks;
+  }
+
+  // -------------------------------------------------------------------------------------------------------
+  // Gear, pack and animals (simulation/gear.ts)
+  // -------------------------------------------------------------------------------------------------------
+
+  /** Daily Rida roll at +10 for every rider (II 370–383); a failure is a small mishap. */
+  private rideRolls(): void {
+    const dice = { d: (n: number) => this.rng.int(1, n) };
+    const mishaps: string[] = [];
+    for (const m of this.state.party.members) {
+      const s = this.sheetOf(m);
+      if (!s) continue;
+      const fv = rideFv(s);
+      const r = rollSkill(dice, fv, fv + 10);
+      if (r.outcome === 'success' || r.outcome === 'perfect') continue;
+      m.health = Math.max(0.05, m.health - 0.04);
+      mishaps.push(`${m.name} (Rida ${r.roll} vs ${fv + 10})`);
+    }
+    if (mishaps.length) this.log(`A horse shies and throws its rider: ${mishaps.join(', ')} – bruised, nothing worse.`, 'bad');
+  }
+
+  buyAnimal(kind: keyof typeof ANIMALS): void {
+    const a = ANIMALS[kind];
+    if (this.state.party.gold < a.price) return;
+    this.state.party.gold -= a.price;
+    const animal = newAnimal(this, kind, this.rng);
+    (this.state.animals ??= []).push(animal);
+    this.log(`You buy ${animal.name}, a ${a.name.toLowerCase()}, for ${a.price} sm with tack.`, 'settlement');
+    this.changed();
+  }
+
+  sellAnimal(id: string): void {
+    const share = marketShare(this.currentSite());
+    const a = (this.state.animals ?? []).find((x) => x.id === id);
+    if (!a || !share) return;
+    const price = Math.round(ANIMALS[a.kind].price * share);
+    this.state.animals = this.state.animals!.filter((x) => x !== a);
+    this.state.party.gold += price;
+    this.log(`You sell ${a.name} for ${price} sm.`, 'settlement');
+    this.changed();
+  }
+
+  sellItem(uid: string): void {
+    const share = marketShare(this.currentSite());
+    const it = (this.state.inventory ?? []).find((x) => x.uid === uid);
+    if (!it || !share) return;
+    const price = Math.round(itemValue(it) * share);
+    this.state.inventory = this.state.inventory!.filter((x) => x !== it);
+    this.state.party.gold += price;
+    this.log(`You sell ${itemName(it)} for ${price} sm.`, 'settlement');
+    this.changed();
+  }
+
+  dropItem(uid: string): void {
+    this.state.inventory = (this.state.inventory ?? []).filter((x) => x.uid !== uid);
+    this.changed();
+  }
+
+  equipItem(memberId: string, uid: string): boolean {
+    const m = this.state.party.members.find((x) => x.id === memberId);
+    const it = (this.state.inventory ?? []).find((x) => x.uid === uid);
+    if (!m || !it || this.state.encounter) return false;
+    const ok = equip(this, m, it);
+    if (ok) this.log(`${m.name} takes ${itemName(it)}.`, 'info');
+    this.changed();
+    return ok;
+  }
+
+  unequipItem(memberId: string, what: InvItemRef): void {
+    const m = this.state.party.members.find((x) => x.id === memberId);
+    if (!m || this.state.encounter) return;
+    unequip(this, m, what);
+    this.changed();
+  }
+
+  /** Stabling for the animals for some nights (III 3584–3590). */
+  stabling(nights: number): number {
+    return (this.state.animals ?? []).reduce((s, a) => s + ANIMALS[a.kind].stable, 0) * nights;
   }
 
   useHerb(memberId: string): void {
@@ -829,6 +923,18 @@ export class OverworldGame {
     }
     const marchForage = !!p.forage && !p.aboard && this.canForageOnMarch();
     if (marchForage) h *= MARCH_SLOWDOWN;
+    // Burden (III 3376) slows the march to the most loaded member's pace; riding (II 370) speeds it on open ground.
+    if (!p.aboard) {
+      const b = burden(this);
+      if (b.factor === null) {
+        p.route = [];
+        this.log('The company is over-burdened and cannot move. Drop or sell something, or buy a pack animal.', 'bad');
+        this.changed();
+        return { moved: false, stopped: 'over-burdened' };
+      }
+      h *= b.factor * ridingFactor(this, next, (w.roads[from] & w.roads[next]) !== 0 || w.roads[next] !== 0);
+    }
+    const dayBeforeStep = dayOf(st.time);
     const seenBefore = new Set(this.visibleThreats().map((t) => t.id));
     const realmBefore = w.realm[from];
     const biomeBefore = w.biome[from];
@@ -850,6 +956,7 @@ export class OverworldGame {
 
     this.passTime(h, false);
     this.updateSight();
+    if (dayOf(st.time) !== dayBeforeStep && ridingFactor(this, next, true) < 1) this.rideRolls();
 
     // Living off the land: the hunters range out along the way.
     if (marchForage) {
@@ -1122,6 +1229,15 @@ export class OverworldGame {
       const gold = o.enemiesDefeated.reduce((s, id) => s + this.rng.int(...(ENEMIES[id]?.gold ?? [0, 30])), 0);
       p.gold += gold;
       this.log(`Victory${o.rounds ? ` after ${o.rounds} rounds` : ''}! You take ${gold} sm from the fallen.`, 'combat');
+      // Their gear: the better-armed (leaders and veterans) keep it in better shape.
+      const loot = o.enemiesDefeated.flatMap((id) => {
+        const t = ENEMIES[id];
+        return t ? lootFrom(this, t.sheet(), t.power >= 1.6, this.rng) : [];
+      });
+      if (loot.length) {
+        (st.inventory ??= []).push(...loot);
+        this.log(`Loot: ${loot.map(itemName).join(', ')} (worth some ${loot.reduce((s, it) => s + itemValue(it), 0)} sm).`, 'good');
+      }
       if (e.threatId) st.threats = st.threats.filter((t) => t.id !== e.threatId);
       if (site) {
         const sst = (st.sites[site.id] ??= {});
@@ -1140,6 +1256,12 @@ export class OverworldGame {
         p.gold -= lost;
         p.rations = Math.floor(p.rations * 0.6);
         for (const m of p.members) m.health = Math.max(0.1, m.health);
+        const animals = st.animals ?? [];
+        st.animals = animals.filter(() => this.rng.chance(0.5));
+        const inv = st.inventory ?? [];
+        st.inventory = inv.filter(() => this.rng.chance(0.5));
+        if (animals.length > st.animals.length || inv.length > st.inventory.length)
+          this.log(`In the rout ${animals.length - st.animals.length} animal(s) and ${inv.length - st.inventory.length} item(s) from the pack are lost.`, 'bad');
         const refuge = this.nearestRefuge();
         if (refuge) {
           this.passTime(12, true);

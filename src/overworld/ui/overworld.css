@@ -330,6 +330,42 @@ button.ow-service {
 .ow-exp {
   margin-top: 0.2em;
 }
+.ow-load {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.4em;
+  margin-top: 0.35em;
+}
+.ow-inventory {
+  max-width: 860px;
+}
+.ow-list {
+  margin: 0;
+  padding-left: 1.1em;
+}
+.ow-list button {
+  margin-left: 0.5em;
+}
+.ow-gear {
+  margin: 0.25em 0;
+}
+.ow-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2em;
+  margin: 0.1em 0.3em 0.1em 0;
+  padding: 0 0 0 0.4em;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.ow-chip button {
+  padding: 0 0.4em;
+  border-radius: 10px;
+}
+.ow-nowrap {
+  white-space: nowrap;
+}
 .ow-selected {
   border-top: 1px solid var(--line);
 }

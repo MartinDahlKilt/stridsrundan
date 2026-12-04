@@ -7,6 +7,7 @@ import { checkRaid, planWatch, suggestWatch } from '../src/overworld/simulation/
 import { skillInfo, stepCost } from '../src/overworld/simulation/experience';
 import { BOARD, lesson, weeklyFee } from '../src/overworld/simulation/training';
 import { localCompanions, makeCompanion } from '../src/overworld/simulation/companions';
+import { ANIMALS, burden, mounted, ridingFactor } from '../src/overworld/simulation/gear';
 import { Rng } from '../src/overworld/world/rng';
 import { simulate } from '../src/engine/session';
 import type { Master } from '../src/overworld/world/types';
@@ -405,6 +406,8 @@ describe('hunting and fishing', () => {
     const g = soloHunter(presetById('ranger'));
     g.setForaging(true);
     g.setAutoCamp(false); // measure the march alone
+    g.state.party.gold = 0; // and travel light, so the pack doesn't slow the lone hunter
+    g.state.party.rations = 4;
     const start = g.state.party.tile;
     g.revealAround(start, 4);
     const dest = tilesInRadius(world, start, 3).find((i) => hexDistance(world, i, start) === 3 && g.plan(i))!;
@@ -412,7 +415,8 @@ describe('hunting and fishing', () => {
     g.setDestination(dest);
     const t = g.state.time;
     while (g.state.party.route.length && !g.state.encounter) g.step();
-    if (!g.state.encounter) expect(g.state.time - t).toBeCloseTo(plain * 1.25, 5);
+    // A quarter slower – a little more if the game they bring in weighs the hunter down (III 3376).
+    if (!g.state.encounter) expect(g.state.time - t).toBeGreaterThanOrEqual(plain * 1.25 - 1e-9);
   });
 
   it('the builder exports Spåra, Överlevnad and Hantera fällor to the sheet', () => {
@@ -826,5 +830,115 @@ describe('companions for hire', () => {
     const back = deserialise(JSON.stringify(serialise(g.state)));
     const g2 = new OverworldGame(big, back, deps());
     expect(g2.sheetOf(g2.state.party.members[1])?.name).toBe(hired.name);
+  });
+});
+
+describe('loot, gear, burden and animals', () => {
+  const winWith = (g: OverworldGame, enemies: string[]) => {
+    const camp = world.sites.find((s) => s.kind === 'orcCamp')!;
+    g.state.encounter = siteEncounter(g.state, camp, enemies, g.rng);
+    g.resolve({ result: 'victory', rounds: 3, heroes: g.state.party.members.map((m) => ({ memberId: m.id, health: m.health, psy: m.psy, fate: 'standing' as const, injuries: [] })), enemiesDefeated: enemies, summary: [] });
+  };
+
+  it('defeated leaders leave their gear; body armour keeps the size of its owner', () => {
+    let found = false;
+    for (let k = 0; k < 10 && !found; k++) {
+      const g = newGame();
+      g.rng.s = 100 + k;
+      winWith(g, ['orcChieftain']);
+      const inv = g.state.inventory ?? [];
+      const hauberk = inv.find((i) => i.def === 'chain-hauberk');
+      if (hauberk) {
+        found = true;
+        expect(hauberk.size).toBe(ENEMIES.orcChieftain.sheet().attributes.STO);
+        expect(inv.some((i) => i.def === 'bastardSword')).toBe(true);
+      }
+    }
+    expect(found).toBe(true);
+  });
+
+  it('armour fits only its size (±2 STO); equipping swaps the old piece into the pack', () => {
+    const g = newGame();
+    const knight = g.state.party.members.find((m) => m.characterId === 'knight')!;
+    const sto = g.sheetOf(knight)!.attributes.STO;
+    g.state.inventory = [
+      { uid: 'big', kind: 'armour', def: 'chain-hauberk', size: sto + 5 },
+      { uid: 'ok', kind: 'armour', def: 'chain-hauberk', size: sto + 1 },
+      { uid: 'axe', kind: 'weapon', def: 'battleAxe' },
+    ];
+    expect(g.equipItem(knight.id, 'big')).toBe(false);
+    expect(g.equipItem(knight.id, 'ok')).toBe(true);
+    expect(g.sheetOf(knight)!.equipment.armour).toContain('chain-hauberk');
+    expect(g.sheetOf(knight)!.equipment.armour).not.toContain('plate-complete');
+    expect(g.state.inventory!.some((i) => i.def === 'plate-complete')).toBe(true);
+    expect(g.equipItem(knight.id, 'axe')).toBe(true);
+    const gear = g.sheetOf(knight)!.equipment;
+    const key = Object.keys(gear.items).find((k) => gear.items[k].def === 'battleAxe')!;
+    expect(gear.loadouts.some((l) => l.main === key)).toBe(true);
+    // The fight uses the new gear.
+    g.state.encounter = siteEncounter(g.state, world.sites.find((s) => s.kind === 'orcCamp')!, ['goblin'], g.rng);
+    expect(g.encounterRequest()!.heroes.find((h) => h.memberId === knight.id)!.sheet.equipment.armour).toContain('chain-hauberk');
+    g.state.encounter = null; // gear can't be changed in the middle of a fight
+    g.unequipItem(knight.id, { itemKey: key });
+    expect(Object.values(g.sheetOf(knight)!.equipment.items).some((i) => i.def === 'battleAxe')).toBe(false);
+  });
+
+  it('a heavy pack slows the march (III 3376); far too heavy and the company cannot move', () => {
+    const g = newGame();
+    // The knight in full plate (31 kg worn, STY 16) is already loaded: a plate knight walks slower.
+    const start = burden(g).factor!;
+    expect(start).toBeGreaterThanOrEqual(1);
+    g.state.inventory = Array.from({ length: 12 }, (_, k) => ({ uid: `p${k}`, kind: 'armour' as const, def: 'plate-complete', size: 13 }));
+    const heavy = burden(g);
+    expect(heavy.factor === null || heavy.factor > start).toBe(true);
+    g.state.inventory = Array.from({ length: 40 }, (_, k) => ({ uid: `q${k}`, kind: 'armour' as const, def: 'plate-complete', size: 13 }));
+    expect(burden(g).factor).toBeNull();
+    g.teleport(world.neighbours[g.state.party.tile * 6]);
+    g.state.party.route = [world.neighbours[g.state.party.tile * 6]];
+    expect(g.step().stopped).toBe('over-burdened');
+  });
+
+  it('pack animals carry the load; a fully mounted company rides a fifth faster on open ground', () => {
+    const g = newGame();
+    g.state.party.gold = 100000;
+    g.state.inventory = Array.from({ length: 3 }, (_, k) => ({ uid: `m${k}`, kind: 'armour' as const, def: 'chain-hauberk', size: 13 }));
+    const before = burden(g).members.reduce((s, m) => s + m.pack, 0);
+    g.buyAnimal('mule');
+    expect(burden(g).members.reduce((s, m) => s + m.pack, 0)).toBeLessThan(before);
+    expect(mounted(g)).toBe(false);
+    for (let k = 0; k < 3; k++) g.buyAnimal('ridingHorse');
+    expect(mounted(g)).toBe(true);
+    const grass = world.biome.findIndex((b) => biomeDef(b).id === 'grassland');
+    expect(ridingFactor(g, grass, false)).toBeCloseTo(0.8);
+    expect(ANIMALS.ridingHorse.price).toBe(3060); // 3 000 + saddle 40 + tack 20
+    expect(g.stabling(1)).toBe(ANIMALS.mule.stable + 3 * ANIMALS.ridingHorse.stable);
+  });
+
+  it('small folk need ponies to ride', () => {
+    const g = OverworldGame.create({ seed: 4242, size: 'small', heroes: ['knight'] }, deps(), world);
+    g.state.party.gold = 100000;
+    g.hireCompanion(makeCompanion('local-test-dwarf', 'dwarf', 'warrior', 1, new Rng(3)));
+    g.buyAnimal('ridingHorse');
+    g.buyAnimal('ridingHorse');
+    expect(mounted(g)).toBe(false);
+    g.buyAnimal('pony');
+    expect(mounted(g)).toBe(true);
+  });
+
+  it('loot sells for half its price at a town market; gear survives a save', () => {
+    const g = newGame();
+    g.state.inventory = [{ uid: 's1', kind: 'weapon', def: 'bastardSword' }];
+    const gold = g.state.party.gold;
+    g.sellItem('s1');
+    expect(g.state.party.gold).toBe(gold + 1250); // 2 500 / 2
+    const knight = g.state.party.members.find((m) => m.characterId === 'knight')!;
+    g.state.inventory = [{ uid: 'h', kind: 'armour', def: 'chain-hauberk', size: g.sheetOf(knight)!.attributes.STO }];
+    g.equipItem(knight.id, 'h');
+    g.state.party.gold = 10000;
+    g.buyAnimal('mule');
+    const back = deserialise(JSON.stringify(serialise(g.state)));
+    const g2 = new OverworldGame(world, back, deps());
+    expect(g2.sheetOf(g2.state.party.members.find((m) => m.characterId === 'knight')!)!.equipment.armour).toContain('chain-hauberk');
+    expect(g2.state.animals).toHaveLength(1);
   });
 });

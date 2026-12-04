@@ -10,6 +10,7 @@ const GROUPS: [ServiceGroup, string][] = [
   ['loot', 'Spoils'],
   ['rest', 'Rest'],
   ['market', 'Market'],
+  ['animals', 'Horses and pack animals'],
   ['contracts', 'Contracts'],
   ['masters', 'Masters'],
   ['hire', 'Hire companions'],

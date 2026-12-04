@@ -80,6 +80,7 @@ const SPECIAL: SkillDef[] = [
   { key: 'drawWeapon', name: 'Draw weapon', sv: 'Dra vapen', kind: 'secondary', attribute: 'SMI', listKey: 'drawWeapon', group: GENERAL },
   // Wilderness skills: not used in a fight, but the overworld hunts, fishes and sets snares with them.
   { key: 'track', name: 'Track', sv: 'Spåra', kind: 'primary', attribute: 'INT', listKey: 'weapon', group: 'Primary skills' },
+  { key: 'ride', name: 'Ride', sv: 'Rida', kind: 'primary', attribute: 'SMI', listKey: 'weapon', group: 'Primary skills' },
   { key: 'survival', name: 'Survival', sv: 'Överlevnad', kind: 'secondary', attribute: 'INT', listKey: 'survival', group: WILD },
   { key: 'traps', name: 'Handle traps', sv: 'Hantera fällor', kind: 'secondary', attribute: 'SMI', listKey: 'traps', group: WILD },
 ];

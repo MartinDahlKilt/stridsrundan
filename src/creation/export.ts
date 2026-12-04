@@ -26,6 +26,7 @@ const SIM_SKILL: Record<string, string> = {
   spara: 'track',
   overlevnad: 'survival',
   hanteraFallor: 'traps',
+  rida: 'ride',
 };
 
 const SIM_MARTIAL: Record<string, string> = {

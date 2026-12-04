@@ -165,9 +165,31 @@ export interface PartyMember {
   improved?: Record<string, number>;
   /** Bonus points for completed missions, free to place on any skill (I 4582–4591). */
   bonusEp?: number;
+  /** Equipment changed on the road (looted gear equipped, items stowed); replaces the sheet's equipment. */
+  gear?: import('../../engine/types').CharacterSheet['equipment'];
   /** Lingering injuries from the last fights (text only). */
   injuries: string[];
   joinedDay: number;
+}
+
+/** An item in the company's shared pack. */
+export interface InvItem {
+  uid: string;
+  kind: 'weapon' | 'armour';
+  /** Item id (weapons and shields) or armour piece id. */
+  def: string;
+  /** Thrown weapons: how many. */
+  count?: number;
+  /** Body armour is made for a size: the STO of the one it was made for (III 2845; found armour 3T6+1, TL 4723). */
+  size?: number;
+}
+
+export type AnimalKind = 'ridingHorse' | 'pony' | 'warhorse' | 'mule' | 'donkey' | 'draughtHorse';
+
+export interface Animal {
+  id: string;
+  kind: AnimalKind;
+  name: string;
 }
 
 export interface Vessel {
@@ -327,6 +349,10 @@ export interface WorldState {
   camera: CameraState | null;
   /** All heroes fell – the chronicle is over. */
   gameOver: boolean;
+  /** The company's shared pack. */
+  inventory?: InvItem[];
+  /** Horses and pack animals. */
+  animals?: Animal[];
   /** Sheets of companions hired on the road (generated, unique to this world), by character id. */
   companions?: Record<string, import('../../engine/types').CharacterSheet>;
   nextId: number;

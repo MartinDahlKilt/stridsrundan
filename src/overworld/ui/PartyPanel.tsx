@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { CharacterSheet } from '../../engine/types';
 import { skillInfo, skillName } from '../simulation/experience';
+import { BURDEN_LABEL, burden, mounted } from '../simulation/gear';
 import type { OverworldGame } from '../simulation/game';
 import type { PartyMember } from '../world/types';
 
@@ -38,7 +39,9 @@ function Experience({ member, sheet }: { member: PartyMember; sheet: CharacterSh
 }
 
 /** The company: heroes with health and PSY, supplies, and the state of the march. */
-export function PartyPanel({ game }: { game: OverworldGame }) {
+export function PartyPanel({ game, onInventory }: { game: OverworldGame; onInventory: () => void }) {
+  const load = burden(game);
+  const worst = load.members.reduce<number | null>((w, x) => (x.penalty === null || w === null ? null : Math.min(w, x.penalty)), 0);
   const p = game.state.party;
   const [open, setOpen] = useState<string | null>(null);
   const sight = game.sight();
@@ -102,6 +105,16 @@ export function PartyPanel({ game }: { game: OverworldGame }) {
         <span title="Healing herbs">
           <b>✿</b> {p.herbs} herbs
         </span>
+      </div>
+      <div className="small ow-load">
+        <span title="Pack weight / what the animals carry">
+          Pack {load.packKg} kg{load.animalKg ? ` (animals carry ${load.animalKg})` : ''} ·{' '}
+          <span className={worst === null || worst < -1 ? 'bad' : ''}>{BURDEN_LABEL(worst)}</span>
+          {(game.state.animals ?? []).length > 0 && ` · ${(game.state.animals ?? []).length} animal${(game.state.animals ?? []).length === 1 ? '' : 's'}${mounted(game) ? ', mounted' : ''}`}
+        </span>
+        <button className="small" onClick={onInventory}>
+          Pack & gear{(game.state.inventory ?? []).length ? ` (${(game.state.inventory ?? []).length})` : ''}
+        </button>
       </div>
       <div className="muted small ow-sight">
         Sight {sight.radius} leagues{p.aboard && p.vessel ? ` · aboard the ${p.vessel.name}` : p.vessel ? ` · ship at anchor` : ''}
