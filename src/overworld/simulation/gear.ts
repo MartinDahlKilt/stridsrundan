@@ -173,6 +173,15 @@ export function equip(g: OverworldGame, m: PartyMember, it: InvItem): boolean {
   return true;
 }
 
+/** What putting on an armour piece would do: the pieces it replaces (they go to the pack, as in equip) and the gear after. */
+export function armourSwap(g: OverworldGame, m: PartyMember, def: string) {
+  const gear = clone(gearOf(g, m)!);
+  const covers = armourDef(def).covers;
+  const replaces = gear.armour.filter((id) => armourDef(id).covers.some((l) => covers.includes(l)));
+  gear.armour = [...gear.armour.filter((id) => !replaces.includes(id)), def];
+  return { gear, replaces };
+}
+
 /** Take a weapon (by item key) or an armour piece (by id) off a member and put it in the pack. */
 export type InvItemRef = { itemKey?: string; armour?: string };
 
@@ -299,11 +308,22 @@ export function packWeight(g: OverworldGame): number {
 
 export const animalCapacity = (g: OverworldGame) => (g.state.animals ?? []).reduce((s, a) => s + ANIMALS[a.kind].packKg, 0);
 
-export function burden(g: OverworldGame): Burden {
-  const packKg = packWeight(g);
+/** A what-if for burden(): one member wears other gear, and the pack holds some more kg. */
+export interface BurdenChange {
+  memberId: string;
+  gear: CharacterSheet['equipment'];
+  extraPackKg: number;
+}
+
+export function burden(g: OverworldGame, change?: BurdenChange): Burden {
+  const packKg = Math.round((packWeight(g) + (change?.extraPackKg ?? 0)) * 10) / 10;
   const animalKg = animalCapacity(g);
   const rest = Math.max(0, packKg - animalKg);
-  const sheets = g.state.party.members.map((m) => ({ m, s: g.sheetOf(m) })).filter((x): x is { m: PartyMember; s: CharacterSheet } => !!x.s);
+  const sheetFor = (m: PartyMember) => {
+    const s = g.sheetOf(m);
+    return s && change?.memberId === m.id ? { ...s, equipment: change.gear } : s;
+  };
+  const sheets = g.state.party.members.map((m) => ({ m, s: sheetFor(m) })).filter((x): x is { m: PartyMember; s: CharacterSheet } => !!x.s);
   const totalSty = sheets.reduce((n, x) => n + x.s.attributes.STY, 0) || 1;
   const members = sheets.map(({ m, s }) => {
     const d = deriveStats(s);

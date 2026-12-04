@@ -7,7 +7,7 @@ import { checkRaid, planWatch, suggestWatch } from '../src/overworld/simulation/
 import { skillInfo, stepCost } from '../src/overworld/simulation/experience';
 import { BOARD, lesson, weeklyFee } from '../src/overworld/simulation/training';
 import { localCompanions, makeCompanion } from '../src/overworld/simulation/companions';
-import { ANIMALS, burden, listPrice, mounted, ridingFactor } from '../src/overworld/simulation/gear';
+import { ANIMALS, armourSwap, burden, listPrice, mounted, ridingFactor } from '../src/overworld/simulation/gear';
 import { stock } from '../src/overworld/simulation/smithy';
 import { itemDef } from '../src/data/items';
 import { armourDef } from '../src/data/armour';
@@ -1007,5 +1007,21 @@ describe('smiths and quality (I ≈3240–3260, TL 4786, III ≈3065)', () => {
     expect(g.state.inventory!.some((i) => i.def === 'dagger')).toBe(true);
     expect(stock(g, smith).some((w) => w.def === 'plate-complete')).toBe(true); // a city armourer makes full plate
     g.world.smiths.splice(-2, 2);
+  });
+});
+
+describe('armour preview at the armourer', () => {
+  it('armourSwap replaces overlapping pieces, and burden() can weigh a what-if', () => {
+    const g = newGame();
+    const ranger = g.state.party.members.find((m) => m.characterId === 'ranger')!;
+    const worn = g.sheetOf(ranger)!.equipment.armour;
+    const body = worn.find((a) => armourDef(a).covers.includes('chest'));
+    const { gear, replaces } = armourSwap(g, ranger, 'plate-complete');
+    expect(replaces).toContain(body);
+    expect(gear.armour).toContain('plate-complete');
+    const before = burden(g).members.find((x) => x.member.id === ranger.id)!;
+    const after = burden(g, { memberId: ranger.id, gear, extraPackKg: 0 }).members.find((x) => x.member.id === ranger.id)!;
+    expect(after.own).toBeGreaterThan(before.own);
+    expect(g.sheetOf(ranger)!.equipment.armour).toEqual(worn); // nothing changed for real
   });
 });

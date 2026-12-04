@@ -309,6 +309,13 @@ button.ow-service {
 .ow-train {
   max-width: 760px;
 }
+.ow-modal.ow-smith {
+  max-width: 980px;
+  width: min(980px, 94vw);
+}
+.ow-smith td:nth-child(3) {
+  white-space: nowrap;
+}
 .ow-train-tabs {
   display: flex;
   flex-wrap: wrap;
