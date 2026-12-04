@@ -1,4 +1,4 @@
-import { ARMOUR, armourDef } from '../../data/armour';
+import { ARMOUR, TYPE_CODE, armourDef } from '../../data/armour';
 import { itemDef } from '../../data/items';
 import { QUALITIES, type QualityId } from '../../data/quality';
 import type { Site, Smith } from '../world/types';
@@ -83,7 +83,7 @@ export function wareStats(kind: Ware['kind'], def: string): string {
     return d.kind === 'shield' ? `BV ${d.bv ?? '–'}, ${d.weight} kg` : `KP ${d.kp}, BV ${d.bv ?? '–'}${d.quality?.cl ? `, CL +${d.quality.cl}` : ''}, ${d.weight} kg`;
   }
   const a = armourDef(def);
-  return `abs ${a.absKP}/${a.absSP}, ${a.weight} kg`;
+  return `abs ${a.absKP}/${a.absSP}, ${a.complete ? 'complete' : `type ${TYPE_CODE[a.type]}`}, ${a.weight} kg`;
 }
 
 export const qualityName = (q: QualityId | null) => (q ? QUALITIES[q].label : 'standard');

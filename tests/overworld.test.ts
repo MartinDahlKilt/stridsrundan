@@ -7,10 +7,10 @@ import { checkRaid, planWatch, suggestWatch } from '../src/overworld/simulation/
 import { skillInfo, stepCost } from '../src/overworld/simulation/experience';
 import { BOARD, lesson, weeklyFee } from '../src/overworld/simulation/training';
 import { localCompanions, makeCompanion } from '../src/overworld/simulation/companions';
-import { ANIMALS, armourSwap, burden, listPrice, mounted, ridingFactor } from '../src/overworld/simulation/gear';
+import { ANIMALS, absAt, armourSwap, burden, layeringCostsAction, listPrice, mounted, ridingFactor } from '../src/overworld/simulation/gear';
 import { stock } from '../src/overworld/simulation/smithy';
 import { itemDef } from '../src/data/items';
-import { armourDef } from '../src/data/armour';
+import { armourDef, displacedBy } from '../src/data/armour';
 import { addToDice } from '../src/data/quality';
 import { weaponFV } from '../src/engine/character';
 import type { Smith } from '../src/overworld/world/types';
@@ -1023,5 +1023,30 @@ describe('armour preview at the armourer', () => {
     const after = burden(g, { memberId: ranger.id, gear, extraPackKg: 0 }).members.find((x) => x.member.id === ranger.id)!;
     expect(after.own).toBeGreaterThan(before.own);
     expect(g.sheetOf(ranger)!.equipment.armour).toEqual(worn); // nothing changed for real
+  });
+});
+
+describe('armour layering (KH ≈3940–3965)', () => {
+  it('pieces of different type codes stack; same type, complete and eastern armour replace', () => {
+    // padded (I) shirt under a chain (II) hauberk under a plate (III) cuirass
+    expect(displacedBy(['padded-mailShirt', 'chain-hauberk'], 'plate-harness')).toEqual([]);
+    expect(displacedBy(['chain-hauberk'], 'reinforcedChain-mailShirt')).toEqual(['chain-hauberk']);
+    expect(displacedBy(['hardLeather-complete'], 'leather-arms')).toEqual(['hardLeather-complete']);
+    expect(displacedBy(['padded-mailShirt', 'greatHelm'], 'plate-complete')).toEqual(['padded-mailShirt']);
+    expect(displacedBy(['chain-arms'], 'kote')).toEqual(['chain-arms']);
+    const a = ['padded-mailShirt', 'chain-hauberk', 'plate-harness'];
+    expect(absAt(a, 'chest')).toEqual({ kp: 3 + 5 + 8, sp: 5 });
+    expect(layeringCostsAction(a)).toBe(true);
+    expect(layeringCostsAction(['padded-mailShirt', 'chain-hauberk'])).toBe(false);
+  });
+
+  it('equipping a layer keeps the other layers on', () => {
+    const g = newGame();
+    const m = g.state.party.members[0];
+    m.gear = { ...g.sheetOf(m)!.equipment, armour: ['chain-hauberk'] };
+    const it = { uid: 'x1', kind: 'armour' as const, def: 'padded-mailShirt', size: g.sheetOf(m)!.attributes.STO };
+    (g.state.inventory ??= []).push(it);
+    expect(g.equipItem(m.id, 'x1')).not.toBe(false);
+    expect(g.sheetOf(m)!.equipment.armour.sort()).toEqual(['chain-hauberk', 'padded-mailShirt']);
   });
 });

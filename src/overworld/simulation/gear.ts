@@ -1,4 +1,4 @@
-import { ARMOUR, armourDef } from '../../data/armour';
+import { ARMOUR, armourDef, displacedBy } from '../../data/armour';
 import { ARMOUR_PRICES, WEAPON_PRICES } from '../../data/creation/prices';
 import { ITEMS, itemDef } from '../../data/items';
 import { parseQuality } from '../../data/quality';
@@ -135,12 +135,10 @@ export function equip(g: OverworldGame, m: PartyMember, it: InvItem): boolean {
   const inv = (g.state.inventory ??= []);
   const gear = clone(gearOf(g, m)!);
   if (it.kind === 'armour') {
-    const covers = armourDef(it.def).covers;
-    for (const id of [...gear.armour]) {
-      if (armourDef(id).covers.some((l) => covers.includes(l))) {
-        gear.armour = gear.armour.filter((x) => x !== id);
-        inv.push({ uid: newUid(g), kind: 'armour', def: id, ...(isSized(id) ? { size: sheet.attributes.STO } : {}) });
-      }
+    // Layers of other type codes stay on; the rest goes to the pack (KH ≈3940–3965).
+    for (const id of displacedBy(gear.armour, it.def)) {
+      gear.armour = gear.armour.filter((x) => x !== id);
+      inv.push({ uid: newUid(g), kind: 'armour', def: id, ...(isSized(id) ? { size: sheet.attributes.STO } : {}) });
     }
     gear.armour.push(it.def);
   } else {
@@ -176,10 +174,23 @@ export function equip(g: OverworldGame, m: PartyMember, it: InvItem): boolean {
 /** What putting on an armour piece would do: the pieces it replaces (they go to the pack, as in equip) and the gear after. */
 export function armourSwap(g: OverworldGame, m: PartyMember, def: string) {
   const gear = clone(gearOf(g, m)!);
-  const covers = armourDef(def).covers;
-  const replaces = gear.armour.filter((id) => armourDef(id).covers.some((l) => covers.includes(l)));
+  const replaces = displacedBy(gear.armour, def);
   gear.armour = [...gear.armour.filter((id) => !replaces.includes(id)), def];
   return { gear, replaces };
+}
+
+/** Absorption at a body part with layering (KH ≈3950): KP adds up, SP is the best single layer. */
+export function absAt(armour: string[], loc: Location): { kp: number; sp: number } {
+  const on = armour.map(armourDef).filter((d) => d.covers.includes(loc));
+  return { kp: on.reduce((n, d) => n + d.absKP, 0), sp: Math.max(0, ...on.map((d) => d.absSP)) };
+}
+
+/** Type III armour layered with another on the chest or arms costs an action (KH ≈3963). */
+export function layeringCostsAction(armour: string[]): boolean {
+  return (['chest', 'leftArm', 'rightArm'] as Location[]).some((l) => {
+    const on = armour.map(armourDef).filter((d) => d.covers.includes(l));
+    return on.length > 1 && on.some((d) => d.type === 3);
+  });
 }
 
 /** Take a weapon (by item key) or an armour piece (by id) off a member and put it in the pack. */

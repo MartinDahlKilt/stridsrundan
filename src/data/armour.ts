@@ -141,6 +141,7 @@ for (const [id, name, sv, kp, sp, weight, hb, type, glance, forbids] of complete
     glance,
     weight,
     hb,
+    complete: true,
     covers: ALL_BUT_HEAD,
     heavierThanLeather: kp > 2,
     forbidsMartialArts: forbids ?? false,
@@ -166,6 +167,23 @@ const eastern: [string, string, string, number, number, GlanceClass, number, Loc
 for (const [id, name, sv, kp, sp, glance, weight, covers] of eastern) {
   pieces.push({ id, name, sv, absKP: kp, absSP: sp, type: 3, glance, weight, covers, heavierThanLeather: kp > 2, eastern: true, iron: glance !== null });
 }
+
+/**
+ * Layering (KH ≈3940–3965): a body part can carry one piece of each type code (I, II, III), so up to three
+ * layers; complete armours and eastern armour can't be combined with anything. The pieces already worn that
+ * putting on `id` would push off.
+ */
+export function displacedBy(worn: string[], id: string): string[] {
+  const d = armourDef(id);
+  const solo = (p: ArmourPieceDef) => !!p.complete || !!p.eastern;
+  return worn.filter((w) => {
+    const o = armourDef(w);
+    if (!o.covers.some((l) => d.covers.includes(l))) return false;
+    return solo(d) || solo(o) || o.type === d.type;
+  });
+}
+
+export const TYPE_CODE = { 1: 'I', 2: 'II', 3: 'III' } as const;
 
 export const ARMOUR: Record<string, ArmourPieceDef> = Object.fromEntries(pieces.map((p) => [p.id, p]));
 

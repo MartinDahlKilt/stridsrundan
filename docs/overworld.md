@@ -246,6 +246,14 @@ Generating the large world (256 × 192 hexes) takes about 0.6 s, and the first m
   - **Buying.** Standard work is ready at once. House rule: master work takes a week and eminent or mithril work
     two weeks, and the company pays board and stabling while it waits. Body armour is made to fit the buyer's STO.
     Smiths also buy weapons or armour from the pack at the market share (half; a third in villages).
+  - **Choosing.** A weaponsmith lists only the weapons the chosen hero has a skill in, with their FV. Tick "Show all
+    weapons" to see the whole stock. An armourer shows what the hero wears and their load. For each piece it
+    shows the absorption change, what the piece replaces, and the load and penalty afterwards. Iron armour is
+    hidden from spellcasters (III 507) unless they tick "Show iron armour".
+  - **Layering** (KH ≈3940–3965, `displacedBy` in `data/armour.ts`). A body part can carry one piece of each type
+    code I, II and III. Complete armours and eastern armour can't be combined with anything. Layers add their KP
+    absorption, and SP is the best single layer. Type III layered on the chest or arms costs an action, which the
+    simulator already applies. Equipping follows the same rule.
 - **Money and prices.** Money is counted in silver coins (sm; 10 sm = 1 gm), like the rest of the app. Prices come
   from the price list in the basic rules (III, *Utrustning*), in `PRICES` in `simulation/settlements.ts`: a day's
   ration (*skeppsskorpor*) 2 sm, a bed in the common room (*sovsal*) 10 sm per person (8 sm in villages and mines),

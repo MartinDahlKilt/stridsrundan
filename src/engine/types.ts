@@ -271,6 +271,8 @@ export interface ArmourPieceDef {
   forbidsMartialArts?: boolean;
   /** Heavier than leather (martial arts need Rustad strid). */
   heavierThanLeather?: boolean;
+  /** A complete armour (KH Rustningstyp): can't be worn on top of or under anything (KH ≈3902). */
+  complete?: boolean;
   /** Eastern armour (KH 7354–7500): never reduces the number of actions. */
   eastern?: boolean;
   /** Contains iron: a wizard wearing it can't cast spells (III 507). */

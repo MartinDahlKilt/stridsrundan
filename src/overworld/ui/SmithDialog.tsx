@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import type { QualityId } from '../../data/quality';
 import type { OverworldGame } from '../simulation/game';
-import { BURDEN_LABEL, armourSwap, burden, coinKg, itemName, itemValue, itemWeight, listPrice, marketShare } from '../simulation/gear';
+import { BURDEN_LABEL, absAt, armourSwap, burden, layeringCostsAction, coinKg, itemName, itemValue, itemWeight, listPrice, marketShare } from '../simulation/gear';
 import { LOCATION_NAMES, LOCATIONS, type CharacterSheet } from '../../engine/types';
 import { forgeDays, isSized, qualityName, stock, variantId, wareStats } from '../simulation/smithy';
-import { armourDef } from '../../data/armour';
+import { TYPE_CODE, armourDef } from '../../data/armour';
 import { itemDef } from '../../data/items';
 import { deriveStats, weaponFV } from '../../engine/character';
 import type { InvItem, PartyMember } from '../world/types';
@@ -29,12 +29,13 @@ function WornArmour({ sheet }: { sheet: CharacterSheet }) {
         const d = armourDef(a);
         return (
           <li key={`${a}${k}`}>
-            <b>{d.sv}</b> – {where(a)} · abs {d.absKP}/{d.absSP} · {d.weight} kg
+            <b>{d.sv}</b> – {where(a)} · abs {d.absKP}/{d.absSP} · {d.complete ? 'complete' : `type ${TYPE_CODE[d.type]}`} · {d.weight} kg
           </li>
         );
       })}
       {!worn.length && <li className="muted">No armour.</li>}
       {bare.length > 0 && worn.length > 0 && <li className="muted">Bare: {bare.map((l) => LOCATION_NAMES[l].toLowerCase()).join(', ')}</li>}
+      {layeringCostsAction(worn) && <li className="warn">Type III armour layered on chest or arms: one action less each round.</li>}
     </ul>
   );
 }
@@ -47,11 +48,14 @@ function armourEffect(game: OverworldGame, m: PartyMember, sheet: CharacterSheet
   const sized = (def: string): InvItem => ({ uid: '', kind: 'armour', def, size: sheet.attributes.STO });
   const extra = equipNow ? replaces.reduce((n, d) => n + itemWeight(sized(d)), 0) : itemWeight(it);
   const after = burden(game, { memberId: m.id, gear: equipNow ? gear : sheet.equipment, extraPackKg: extra + coins }).members.find((x) => x.member.id === m.id);
-  const oldAbs = replaces.length ? Math.max(...replaces.map((d) => armourDef(d).absKP)) : 0;
-  const oldAbsSP = replaces.length ? Math.max(...replaces.map((d) => armourDef(d).absSP)) : 0;
   const d = armourDef(it.def);
+  // Absorption with layering, at the covered part that gains least.
+  const at = d.covers
+    .map((l) => ({ before: absAt(sheet.equipment.armour, l), after: absAt(gear.armour, l) }))
+    .sort((a, b) => a.after.kp - a.before.kp - (b.after.kp - b.before.kp))[0];
+  const loseAction = layeringCostsAction(gear.armour) && !layeringCostsAction(sheet.equipment.armour);
   const iron = !!sheet.magic && !!d.iron && !sheet.equipment.armour.some((a) => armourDef(a).iron);
-  return { replaces, oldAbs, oldAbsSP, abs: d.absKP, absSP: d.absSP, after, iron };
+  return { replaces, at, after, iron, loseAction };
 }
 
 const RACE = { human: 'Human', elf: 'Elf', dwarf: 'Dwarf', halfelf: 'Half-elf' } as const;
@@ -68,12 +72,22 @@ export function SmithDialog({ game, smithId, onClose }: { game: OverworldGame; s
   const [equipNow, setEquipNow] = useState(true);
   const [quality, setQuality] = useState<Record<string, QualityId | ''>>({});
   const [showAll, setShowAll] = useState(false);
+  const [showIron, setShowIron] = useState(false);
   const member = members.find((m) => m.id === forWho);
   const sheet = member && game.sheetOf(member);
   const all = stock(game, smith);
   // Weapons: by default only those the chosen hero has a skill in.
   const skilled = (def: string) => (sheet?.skills[def] ?? 0) > 0;
-  const wares = smith.craft === 'weapons' && !showAll ? all.filter((w) => skilled(w.def)) : all;
+  // Spellcasters can't cast in iron (III 507): by default their armourer hides it.
+  const caster = !!sheet?.magic && Object.keys(sheet.magic.spells ?? {}).length + Object.keys(sheet.magic.schools ?? {}).length > 0;
+  const wares =
+    smith.craft === 'weapons'
+      ? showAll
+        ? all
+        : all.filter((w) => skilled(w.def))
+      : caster && !showIron
+        ? all.filter((w) => !armourDef(w.def).iron)
+        : all;
   const hidden = all.length - wares.length;
   const now = member ? burden(game).members.find((x) => x.member.id === member.id) : undefined;
   const armourKg = sheet ? deriveStats(sheet).armourWeightAdjusted : 0;
@@ -109,6 +123,11 @@ export function SmithDialog({ game, smithId, onClose }: { game: OverworldGame; s
           <label className="small" style={{ flexDirection: 'row', alignItems: 'center', gap: '0.3em' }}>
             <input type="checkbox" checked={equipNow} onChange={(e) => setEquipNow(e.target.checked)} /> Equip it at once
           </label>
+          {smith.craft === 'armour' && caster && (
+            <label className="small" style={{ flexDirection: 'row', alignItems: 'center', gap: '0.3em' }}>
+              <input type="checkbox" checked={showIron} onChange={(e) => setShowIron(e.target.checked)} /> Show iron armour
+            </label>
+          )}
           {smith.craft === 'weapons' && (
             <label className="small" style={{ flexDirection: 'row', alignItems: 'center', gap: '0.3em' }}>
               <input type="checkbox" checked={showAll} onChange={(e) => setShowAll(e.target.checked)} /> Show all weapons
@@ -123,6 +142,17 @@ export function SmithDialog({ game, smithId, onClose }: { game: OverworldGame; s
             {wares.length
               ? `Weapons ${member?.name ?? ''} is skilled with${hidden ? ` (${hidden} more under “Show all weapons”)` : ''}.`
               : `${member?.name ?? 'This hero'} has no skill in any weapon ${smith.name} makes. Tick “Show all weapons” to see the whole stock.`}
+          </p>
+        )}
+        {smith.craft === 'armour' && caster && !showIron && hidden > 0 && (
+          <p className="small muted">
+            {member?.name} casts spells, and nobody can cast in iron (III 507): {hidden} pieces of iron armour are hidden.
+          </p>
+        )}
+        {smith.craft === 'armour' && (
+          <p className="small muted">
+            Pieces with different type codes (I, II, III) can be worn on top of each other: KP absorption adds up, SP is the best layer. Complete
+            armour can’t be combined (KH).
           </p>
         )}
         {smith.craft === 'armour' && sheet && member && now && (
@@ -187,14 +217,15 @@ export function SmithDialog({ game, smithId, onClose }: { game: OverworldGame; s
                         {member && sheet && now
                           ? (() => {
                               const e = armourEffect(game, member, sheet, { uid: '', kind: 'armour', def: id, ...(isSized(w.def) ? { size: sheet.attributes.STO } : {}) }, price + upkeep, equipNow);
-                              const gain = e.abs - e.oldAbs;
+                              const gain = e.at.after.kp - e.at.before.kp;
+                              const layered = !e.replaces.length && e.at.before.kp > 0;
                               const worse = e.after && PENALTY_RANK(e.after.penalty) < PENALTY_RANK(now.penalty);
                               return (
                                 <>
                                   <span className={gain > 0 ? 'good' : gain < 0 ? 'bad' : 'muted'}>
-                                    {gain > 0 ? '▲' : gain < 0 ? '▼' : '='} abs {e.replaces.length ? `${e.oldAbs}/${e.oldAbsSP} → ` : 'bare → '}
-                                    {e.abs}/{e.absSP}
+                                    {gain > 0 ? '▲' : gain < 0 ? '▼' : '='} abs {e.at.before.kp ? `${e.at.before.kp}/${e.at.before.sp}` : 'bare'} → {e.at.after.kp}/{e.at.after.sp}
                                   </span>
+                                  {layered && <span className="muted"> · worn as a layer</span>}
                                   {e.replaces.length > 0 && <span className="muted"> · replaces {e.replaces.map((r) => armourDef(r).sv).join(', ')}</span>}
                                   <br />
                                   {e.after && (
@@ -203,6 +234,7 @@ export function SmithDialog({ game, smithId, onClose }: { game: OverworldGame; s
                                       {!equipNow ? ' (in the pack)' : ''}
                                     </span>
                                   )}
+                                  {e.loseAction && <span className="warn"> · type III layered: −1 action</span>}
                                   {e.iron && <span className="bad"> · iron: no spells</span>}
                                 </>
                               );
