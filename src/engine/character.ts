@@ -1,3 +1,4 @@
+import { baseItemId } from '../data/quality';
 import { armourDef } from '../data/armour';
 import { ITEMS, itemDef, UNARMED } from '../data/items';
 import { armourWeightFactor, bodyPoints, damageBonus, loadPenalty, movement, RACE_MOVEMENT } from '../data/tables';
@@ -167,7 +168,8 @@ export function canWield(c: Combatant, def: ItemDef): boolean {
 
 /** Weapon skill FV, with the weapon-group rule (half the best FV in the group) as fallback (§2.7). */
 export function weaponFV(sheet: CharacterSheet, defId: string): number {
-  const direct = sheet.skills[defId];
+  // A quality variant uses the skill of its base weapon.
+  const direct = sheet.skills[defId] ?? sheet.skills[baseItemId(defId)];
   if (direct !== undefined) return direct;
   const group = itemDef(defId).group;
   let best = 0;

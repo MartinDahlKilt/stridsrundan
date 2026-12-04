@@ -7,7 +7,13 @@ import { checkRaid, planWatch, suggestWatch } from '../src/overworld/simulation/
 import { skillInfo, stepCost } from '../src/overworld/simulation/experience';
 import { BOARD, lesson, weeklyFee } from '../src/overworld/simulation/training';
 import { localCompanions, makeCompanion } from '../src/overworld/simulation/companions';
-import { ANIMALS, burden, mounted, ridingFactor } from '../src/overworld/simulation/gear';
+import { ANIMALS, burden, listPrice, mounted, ridingFactor } from '../src/overworld/simulation/gear';
+import { stock } from '../src/overworld/simulation/smithy';
+import { itemDef } from '../src/data/items';
+import { armourDef } from '../src/data/armour';
+import { addToDice } from '../src/data/quality';
+import { weaponFV } from '../src/engine/character';
+import type { Smith } from '../src/overworld/world/types';
 import { Rng } from '../src/overworld/world/rng';
 import { simulate } from '../src/engine/session';
 import type { Master } from '../src/overworld/world/types';
@@ -940,5 +946,66 @@ describe('loot, gear, burden and animals', () => {
     const g2 = new OverworldGame(world, back, deps());
     expect(g2.sheetOf(g2.state.party.members.find((m) => m.characterId === 'knight')!)!.equipment.armour).toContain('chain-hauberk');
     expect(g2.state.animals).toHaveLength(1);
+  });
+});
+
+describe('smiths and quality (I ≈3240–3260, TL 4786, III ≈3065)', () => {
+  it('quality variants follow the rules', () => {
+    const base = itemDef('broadsword');
+    const grand = itemDef('broadsword~grand');
+    expect(grand.kp).toBe(addToDice(base.kp, 1)); // damage +1
+    expect(grand.bv).toBe(base.bv! + 4);
+    expect(itemDef('broadsword~master').bv).toBe(base.bv! + 2);
+    expect(itemDef('broadsword~fine').quality?.cl).toBe(1);
+    expect(itemDef('warHammer~mithril').kp).toBe(itemDef('warHammer').kp); // blunt: no damage bonus from mithril
+    expect(itemDef('battleAxe~mithril').weight).toBe(itemDef('battleAxe').weight / 2);
+    const h = armourDef('chain-hauberk');
+    expect(armourDef('chain-hauberk~grand').absKP).toBe(h.absKP + 1);
+    expect(listPrice('weapon', 'broadsword~grand')).toBe(10 * listPrice('weapon', 'broadsword'));
+    expect(listPrice('armour', 'chain-hauberk~mithril')).toBe(20 * listPrice('armour', 'chain-hauberk'));
+    expect(addToDice('2T4', 1)).toBe('2T4+1');
+  });
+
+  it('a quality weapon uses the base weapon skill, adds its CL in a fight, and earns EP in the base skill', () => {
+    const knight = presetById('knight');
+    expect(weaponFV(knight, 'longsword~fine')).toBe(knight.skills.longsword);
+    const fine = { ...knight, equipment: { ...knight.equipment, items: { ...knight.equipment.items, sword: { def: 'longsword~superb' } } } };
+    const ctx = simulate([{ sheet: fine, team: 0, controller: 'ai' }, { sheet: presetById('barbarian'), team: 1, controller: 'ai' }], 11);
+    expect(ctx.state.log.some((l) => l.text.includes('extremt god kvalitet (+2) +2'))).toBe(true);
+    const uses = ctx.state.skillUses.filter((u) => u.id === 'c0').map((u) => u.skill);
+    expect(uses).toContain('longsword');
+    expect(uses.some((s) => s.includes('~'))).toBe(false);
+  }, 60000);
+
+  it('every city has a weaponsmith and an armourer; mithril only from dwarven eminent masters', () => {
+    const big = generateWorld(1234, 'large');
+    for (const c of big.sites.filter((s) => s.kind === 'city')) {
+      const here = big.smiths.filter((s) => s.siteId === c.id);
+      expect(here.map((s) => s.craft).sort()).toEqual(['armour', 'weapons']);
+    }
+    for (const s of big.smiths) if (s.mithril) expect(s.race === 'dwarf' && s.tier === 'grand').toBe(true);
+    expect(big.smiths.filter((s) => s.tier === 'grand').length).toBeLessThan(big.smiths.length / 3);
+  });
+
+  it('buying: standard at once, master work takes a week; body armour is made to measure', () => {
+    const g = newGame();
+    const city = g.currentSite()!;
+    const smith: Smith = { id: 'sx', siteId: city.id, name: 'Smith', race: 'human', craft: 'armour', tier: 'grand', mithril: false, style: 'men', title: 'Eminent master armourer' };
+    const wsmith: Smith = { ...smith, id: 'sw', craft: 'weapons' };
+    g.world.smiths.push(smith, wsmith);
+    g.state.party.gold = 100000;
+    const knight = g.state.party.members.find((m) => m.characterId === 'knight')!;
+    const t = g.state.time;
+    expect(g.buyFromSmith('sx', 'armour', 'chain-hauberk', 'grand', knight.id, true)).toBe(true);
+    expect(g.state.time).toBe(t + 14 * 24);
+    expect(g.sheetOf(knight)!.equipment.armour).toContain('chain-hauberk~grand');
+    const t2 = g.state.time;
+    const gold = g.state.party.gold;
+    g.buyFromSmith('sw', 'weapon', 'dagger', null, knight.id, false);
+    expect(g.state.time).toBe(t2);
+    expect(g.state.party.gold).toBe(gold - listPrice('weapon', 'dagger'));
+    expect(g.state.inventory!.some((i) => i.def === 'dagger')).toBe(true);
+    expect(stock(g, smith).some((w) => w.def === 'plate-complete')).toBe(true); // a city armourer makes full plate
+    g.world.smiths.splice(-2, 2);
   });
 });

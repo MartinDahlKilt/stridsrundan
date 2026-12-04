@@ -90,6 +90,25 @@ export interface Master {
   lore: string;
 }
 
+/**
+ * A smith (I ≈3240–3260, Hantverk): Kunnig – standard goods at the list price; Mästare – weapons BV +2, up to twice
+ * the price; Framstående mästare – weapons damage +1 and BV +4, armour absorption +1, up to ten times the price.
+ * Only dwarven masters work mithril (III ≈3079).
+ */
+export interface Smith {
+  id: string;
+  siteId: string;
+  name: string;
+  race: 'human' | 'elf' | 'dwarf' | 'halfelf';
+  /** What they make. */
+  craft: 'weapons' | 'armour';
+  tier: 'common' | 'master' | 'grand';
+  mithril: boolean;
+  /** Whose styles they forge (decides the stock). */
+  style: 'men' | 'dwarves' | 'elves' | 'village';
+  title: string;
+}
+
 /** A named piece of geography (forest, mountain range, desert, sea) for map labels. */
 export interface GeoRegion {
   id: number;
@@ -127,6 +146,7 @@ export interface WorldData extends Dims {
   sites: Site[];
   regions: GeoRegion[];
   masters: Master[];
+  smiths: Smith[];
   /** Neighbour table: neighbours[i·6 + dir], −1 off the map. */
   neighbours: Int32Array;
   /** tile → index into `sites`. */

@@ -1,6 +1,7 @@
 import { ARMOUR, armourDef } from '../../data/armour';
 import { ARMOUR_PRICES, WEAPON_PRICES } from '../../data/creation/prices';
 import { ITEMS, itemDef } from '../../data/items';
+import { parseQuality } from '../../data/quality';
 import { armourWeightFactor } from '../../data/tables';
 import { deriveStats } from '../../engine/character';
 import { baseChance } from '../../engine/skill';
@@ -43,20 +44,26 @@ const BODY: Location[] = ['chest', 'abdomen'];
 export const isSized = (armourId: string) => armourDef(armourId).covers.some((l) => BODY.includes(l));
 
 export function itemName(it: InvItem): string {
-  if (it.kind === 'weapon') return `${ITEMS[it.def]?.sv ?? it.def}${it.count && it.count > 1 ? ` ×${it.count}` : ''}`;
+  if (it.kind === 'weapon') return `${itemDef(it.def).sv}${it.count && it.count > 1 ? ` ×${it.count}` : ''}`;
   return `${armourDef(it.def).sv}${it.size ? ` (STO ${it.size})` : ''}`;
 }
 
 export function itemWeight(it: InvItem): number {
-  if (it.kind === 'weapon') return (ITEMS[it.def]?.weight ?? 1) * (it.count ?? 1);
+  if (it.kind === 'weapon') return itemDef(it.def).weight * (it.count ?? 1);
   // Armour weighs what it does for the one it was made for.
   const size = it.size ?? 13;
   return Math.round(armourDef(it.def).weight * armourWeightFactor(size * 3) * 10) / 10;
 }
 
+/** List price of an item or quality variant (base price × the quality's factor, data/quality.ts). */
+export function listPrice(kind: InvItem['kind'], def: string): number {
+  const { base, quality } = parseQuality(def);
+  const list = kind === 'weapon' ? WEAPON_PRICES[base] : ARMOUR_PRICES[base];
+  return Math.round((list ?? 50) * (quality?.price ?? 1));
+}
+
 export function itemValue(it: InvItem): number {
-  const list = it.kind === 'weapon' ? WEAPON_PRICES[it.def] : ARMOUR_PRICES[it.def];
-  return Math.round((list ?? 50) * (it.kind === 'weapon' ? (it.count ?? 1) : 1));
+  return listPrice(it.kind, it.def) * (it.kind === 'weapon' ? (it.count ?? 1) : 1);
 }
 
 /** Does a piece of armour fit this character? (Body armour ±2 STO, house rule.) */
@@ -71,14 +78,14 @@ const newUid = (g: OverworldGame) => `i${g.state.nextId++}-${uidSeq++}`;
 /** Loot from a defeated enemy: its weapons and armour, more of it from the better-armed. */
 export function lootFrom(g: OverworldGame, sheet: CharacterSheet, generous: boolean, rng: Rng): InvItem[] {
   const out: InvItem[] = [];
+  // A leader's gear is now and then of fine make (TL 4786: god kvalitet +1, extremt god +2).
+  const q = (def: string) => (generous && rng.chance(0.15) ? `${def}~${rng.chance(0.3) ? 'superb' : 'fine'}` : def);
   for (const it of Object.values(sheet.equipment.items)) {
-    const d = ITEMS[it.def];
-    if (!d) continue;
-    if (rng.chance(generous ? 0.9 : 0.5)) out.push({ uid: newUid(g), kind: 'weapon', def: it.def, ...(it.count && it.count > 1 ? { count: it.count } : {}) });
+    if (rng.chance(generous ? 0.9 : 0.5)) out.push({ uid: newUid(g), kind: 'weapon', def: it.count && it.count > 1 ? it.def : q(it.def), ...(it.count && it.count > 1 ? { count: it.count } : {}) });
   }
   for (const a of sheet.equipment.armour) {
     // Armour is often hacked to pieces in the fight.
-    if (rng.chance(generous ? 0.75 : 0.3)) out.push({ uid: newUid(g), kind: 'armour', def: a, ...(isSized(a) ? { size: sheet.attributes.STO } : {}) });
+    if (rng.chance(generous ? 0.75 : 0.3)) out.push({ uid: newUid(g), kind: 'armour', def: q(a), ...(isSized(a) ? { size: sheet.attributes.STO } : {}) });
   }
   return out;
 }
@@ -87,11 +94,17 @@ export function lootFrom(g: OverworldGame, sheet: CharacterSheet, generous: bool
 export function hoardItem(g: OverworldGame, rng: Rng): InvItem {
   if (rng.chance(0.5)) {
     const pool = Object.keys(WEAPON_PRICES).filter((k) => ITEMS[k] && !ITEMS[k].eastern && ITEMS[k].kind !== 'thrown');
-    return { uid: newUid(g), kind: 'weapon', def: rng.pick(pool) };
+    return { uid: newUid(g), kind: 'weapon', def: hoardQuality(rng.pick(pool), rng) };
   }
   const pool = Object.keys(ARMOUR_PRICES).filter((k) => ARMOUR[k] && !ARMOUR[k].eastern);
-  const def = rng.pick(pool);
+  const def = hoardQuality(rng.pick(pool), rng);
   return { uid: newUid(g), kind: 'armour', def, ...(isSized(def) ? { size: rng.int(1, 6) + rng.int(1, 6) + rng.int(1, 6) + 1 } : {}) };
+}
+
+/** The "särskilt drag" of found gear (TL 4786/4837): mostly plain, now and then of fine make, rarely mithril. */
+function hoardQuality(def: string, rng: Rng): string {
+  const r = rng.int(1, 100);
+  return r >= 99 ? `${def}~mithril` : r >= 96 ? `${def}~superb` : r >= 90 ? `${def}~fine` : def;
 }
 
 // ---------------------------------------------------------------------------

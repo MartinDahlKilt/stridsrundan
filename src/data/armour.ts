@@ -1,3 +1,4 @@
+import { parseQuality } from './quality';
 import type { ArmourPieceDef, GlanceClass, Location } from '../engine/types';
 
 /** Armour – combat-rules §17 (Krigarens Handbok values, separate KP/SP absorption). */
@@ -169,7 +170,27 @@ for (const [id, name, sv, kp, sp, glance, weight, covers] of eastern) {
 export const ARMOUR: Record<string, ArmourPieceDef> = Object.fromEntries(pieces.map((p) => [p.id, p]));
 
 export function armourDef(id: string): ArmourPieceDef {
-  const d = ARMOUR[id];
+  const d = ARMOUR[id] ?? qualityVariant(id);
   if (!d) throw new Error(`Unknown armour piece "${id}"`);
   return d;
+}
+
+/** Build (and register) a quality variant `<id>~<quality>` of an armour piece (data/quality.ts). */
+function qualityVariant(id: string): ArmourPieceDef | undefined {
+  const { base, quality } = parseQuality(id);
+  const b = ARMOUR[base];
+  if (!b || !quality || base === id) return undefined;
+  const v: ArmourPieceDef = {
+    ...b,
+    id,
+    name: `${b.name} (${quality.label})`,
+    sv: `${b.sv} (${quality.label})`,
+    absKP: b.absKP + quality.absorption,
+    absSP: b.absSP + quality.absorption,
+    weight: Math.round(b.weight * quality.weight * 10) / 10,
+    base,
+    quality: { id: quality.id, label: quality.label, cl: 0 },
+  };
+  ARMOUR[id] = v;
+  return v;
 }

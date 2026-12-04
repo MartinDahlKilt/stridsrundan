@@ -245,6 +245,9 @@ export interface ItemDef {
   lightForCrits?: boolean;
   parryBonus?: number;
   covers?: ShieldCover[];
+  /** A quality variant (data/quality.ts): the base item and the quality. */
+  base?: string;
+  quality?: { id: string; label: string; cl: number };
   /** Separate damage when wielded with two hands (katana, KH 7097–7116) – replaces the +1T2 grip bonus. */
   twoHandedDamage?: { kp: string; sp: string };
 }
@@ -272,6 +275,9 @@ export interface ArmourPieceDef {
   eastern?: boolean;
   /** Contains iron: a wizard wearing it can't cast spells (III 507). */
   iron?: boolean;
+  /** A quality variant (data/quality.ts). */
+  base?: string;
+  quality?: { id: string; label: string; cl: number };
 }
 
 // ---------------------------------------------------------------------------

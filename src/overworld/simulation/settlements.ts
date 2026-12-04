@@ -15,7 +15,7 @@ import { isWater } from './movement';
  * What the party can do at a site: inns, markets, hiring, contract boards, harbours and ferries in friendly
  * settlements; counsel at wizard towers; exploring ruins; assaulting camps; searching what has been cleared.
  */
-export type ServiceGroup = 'rest' | 'market' | 'animals' | 'hire' | 'masters' | 'contracts' | 'travel' | 'lore' | 'danger' | 'loot';
+export type ServiceGroup = 'rest' | 'market' | 'smiths' | 'animals' | 'hire' | 'masters' | 'contracts' | 'travel' | 'lore' | 'danger' | 'loot';
 
 export interface Service {
   id: string;
@@ -260,6 +260,19 @@ export function servicesAt(g: OverworldGame, s: Site): Service[] {
     out.push({ id: 'counsel', group: 'lore', label: 'Seek the wizard’s counsel', detail: 'The wizard shows you the lands around from the tower’s top, names the places of note, and restores your spirits (PSY).', cost: PRICES.counsel, disabled: sst.lastService !== undefined && day - sst.lastService < 3 ? 'The wizard is not to be disturbed again so soon' : gold(PRICES.counsel) });
     out.push({ id: 'herbs', group: 'market', label: 'Buy a healing draught', cost: herbPrice(s), disabled: gold(herbPrice(s)) });
   }
+  // Smiths (simulation/smithy.ts) – the dialog handles buying.
+  for (const sm of g.world.smiths.filter((x) => x.siteId === s.id))
+    out.push({
+      id: `smith:${sm.id}`,
+      group: 'smiths',
+      label: `Visit ${sm.name}, ${sm.title.toLowerCase()}`,
+      detail:
+        sm.tier === 'grand'
+          ? `Eminent work${sm.mithril ? ' – and mithril' : ''}: ${sm.craft === 'weapons' ? 'weapons with +1 damage and BV +4' : 'armour with +1 absorption'}, at ten times the price.`
+          : sm.tier === 'master'
+            ? 'Master work: weapons with BV +2, at twice the price.'
+            : 'Standard wares at the list price. Sells and buys.',
+    });
   // The horse market (III 3610–3640).
   for (const a of animalsForSale(s))
     out.push({
@@ -384,7 +397,8 @@ export function perform(g: OverworldGame, s: Site, id: string): void {
       break;
     }
     case 'master':
-      break; // handled by the training dialog
+    case 'smith':
+      break; // handled by a dialog
     case 'buy':
       g.buyAnimal(arg as AnimalKind);
       break;

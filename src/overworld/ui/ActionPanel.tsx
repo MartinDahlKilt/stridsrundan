@@ -10,6 +10,7 @@ const GROUPS: [ServiceGroup, string][] = [
   ['loot', 'Spoils'],
   ['rest', 'Rest'],
   ['market', 'Market'],
+  ['smiths', 'Smiths'],
   ['animals', 'Horses and pack animals'],
   ['contracts', 'Contracts'],
   ['masters', 'Masters'],
@@ -34,10 +35,12 @@ interface Props {
   onTrain: (site: Site) => void;
   /** Open the training dialog for a master. */
   onMaster: (masterId: string) => void;
+  /** Open a smith's shop. */
+  onSmith: (smithId: string) => void;
 }
 
 /** Context: where the company stands, what can be done here, and the selected place on the map. */
-export function ActionPanel({ game, selected, travelling, onTravel, onHalt, onContinue, onNewChronicle, onCamp, onTrain, onMaster }: Props) {
+export function ActionPanel({ game, selected, travelling, onTravel, onHalt, onContinue, onNewChronicle, onCamp, onTrain, onMaster, onSmith }: Props) {
   const st = game.state;
   const p = st.party;
   if (st.gameOver) {
@@ -76,6 +79,7 @@ export function ActionPanel({ game, selected, travelling, onTravel, onHalt, onCo
     if (!site) return;
     if (sv.id === 'train') return onTrain(site);
     if (sv.id.startsWith('master:')) return onMaster(sv.id.slice(7));
+    if (sv.id.startsWith('smith:')) return onSmith(sv.id.slice(6));
     perform(game, site, sv.id);
   };
 

@@ -228,6 +228,24 @@ Generating the large world (256 × 192 hexes) takes about 0.6 s, and the first m
     day (II 370). Small folk (STO 9 or less) ride ponies. Every rider makes a daily Rida roll at +10, and a
     failure is a fall.
   - **Routs.** A rout loses about half the animals and the pack.
+- **Smiths and quality** (`generation/smiths.ts`, `simulation/smithy.ts`, `data/quality.ts`). Smiths are placed
+  with their own RNG stream, so older worlds keep their terrain and sites.
+  - **Where.** Every city has a weaponsmith and an armourer. Towns and ports have a smith and an armourer, and
+    villages and mines a village smith. Dwarf-holds have master or eminent master smiths, and only dwarven eminent
+    masters work mithril. Elven havens have master weaponsmiths.
+  - **Stock** follows the smith's people (Men, Dwarves, Elves, village). Full plate, laminated armour and double
+    mail are only made in cities and holds.
+  - **Quality** (I ≈3240–3260, *Hantverk*): a *Mästare*'s weapons get BV +2 at twice the price. A *Framstående
+    mästare*'s weapons get damage +1 and BV +4, and their armour absorption +1, at ten times the price. Mithril
+    (III ≈3065–3081) weighs half as much, gives +1 damage to edged and thrusting weapons, BV +2 and absorption +1,
+    and costs twenty times the price.
+  - **Found gear** (TL ≈4678, 4786, 4837) can be of good (+1) or extremely good (+2) quality. That adds CL in the
+    fight, damage, BV and absorption, at 1.5× or 2× the price.
+  - **Ids.** A quality item is written `<id>~<quality>` (e.g. `broadsword~grand`). `itemDef`/`armourDef` build it
+    on demand, so it works in the simulator too. It uses and trains the base weapon's skill.
+  - **Buying.** Standard work is ready at once. House rule: master work takes a week and eminent or mithril work
+    two weeks, and the company pays board and stabling while it waits. Body armour is made to fit the buyer's STO.
+    Smiths also buy weapons or armour from the pack at the market share (half; a third in villages).
 - **Money and prices.** Money is counted in silver coins (sm; 10 sm = 1 gm), like the rest of the app. Prices come
   from the price list in the basic rules (III, *Utrustning*), in `PRICES` in `simulation/settlements.ts`: a day's
   ration (*skeppsskorpor*) 2 sm, a bed in the common room (*sovsal*) 10 sm per person (8 sm in villages and mines),

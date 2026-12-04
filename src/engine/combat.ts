@@ -1,3 +1,4 @@
+import { baseItemId } from '../data/quality';
 import { FUMBLE_TABLES, FUMBLE_TABLE_NAMES, type FumbleTable } from '../data/fumbles';
 import { lookup, RANDOM_MELEE, RANDOM_RANGED } from '../data/tables';
 import { buildSlots, countActions, effectiveSMI, hasHero, heldItem, hasMartialTechnique, offArm } from './character';
@@ -426,11 +427,14 @@ interface AttackExtras {
 }
 
 /** The skill an attack uses: the weapon's skill (keyed by item id), or brawling / martial art unarmed. */
-const weaponSkill = (c: Combatant, w: ResolvedWeapon) => (w.kind === 'item' ? w.def.id : unarmedSkill(c));
+const weaponSkill = (c: Combatant, w: ResolvedWeapon) => (w.kind === 'item' ? baseItemId(w.def.id) : unarmedSkill(c));
 
 /** The skill a parry uses (null for SKÖLD – the spell roll records itself – and projectile parries). */
 function parrySkill(d: Combatant, src: ParryOption['source']): string | null {
-  if (src.kind === 'item') return heldItem(d, src.hand)?.state.def ?? null;
+  if (src.kind === 'item') {
+    const def = heldItem(d, src.hand)?.state.def;
+    return def ? baseItemId(def) : null;
+  }
   if (src.kind === 'unarmed') return unarmedSkill(d);
   return null;
 }
@@ -1007,7 +1011,7 @@ function* rangedAttack(ctx: Ctx, a: Combatant, targetId: string, aimedAt: Locati
     log(ctx, `${a.sheet.name} ${verb} the ${w.def.name} at ${d.sheet.name}: automatic ${auto.outcome} (${auto.why}).`, 'roll', 1, a.id);
   } else {
     roll = rollSkill(ctx.dice, cl.fv, cl.cl, ctx.rules.heroicFumble);
-    noteSkill(ctx, a, w.def.id, roll);
+    noteSkill(ctx, a, baseItemId(w.def.id), roll);
     singleRoll = roll.rolls.length === 1;
     special = specialHit(ctx, roll);
     log(

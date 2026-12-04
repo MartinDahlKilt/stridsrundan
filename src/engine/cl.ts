@@ -189,6 +189,7 @@ export function attackCL(ctx: Ctx, a: Combatant, d: Combatant, w: ResolvedWeapon
   if ((a.sheet.abilities ?? []).includes('precision')) mods.push({ label: 'Precision', value: 1 });
   mods.push(...heroMods(ctx, a, w.kind === 'item'));
   if (w.kind === 'item') mods.push(...weaponSpellMods(a, w.key, r));
+  if (w.kind === 'item' && w.def.quality?.cl) mods.push({ label: w.def.quality.label, value: w.def.quality.cl });
 
   const group = w.kind === 'item' ? w.def.group : 'unarmed';
   if (GROUP_ATTRIBUTE[group] === 'SMI' && a.derived.loadPenalty) mods.push({ label: 'load', value: a.derived.loadPenalty });
@@ -259,6 +260,7 @@ export function parryCL(ctx: Ctx, d: Combatant, _attacker: Combatant, src: Parry
   if (src.kind === 'item') {
     const held = heldItem(d, src.hand)!;
     mods.push(...weaponSpellMods(d, held.key, r));
+    if (held.def.quality?.cl) mods.push({ label: held.def.quality.label, value: held.def.quality.cl });
     if (GROUP_ATTRIBUTE[held.def.group] === 'SMI' && d.derived.loadPenalty) mods.push({ label: 'load', value: d.derived.loadPenalty });
   } else if (d.derived.loadPenalty) mods.push({ label: 'load', value: d.derived.loadPenalty });
   mods.push(...woundMods(d, info.arm ? [info.arm] : []));
@@ -340,6 +342,7 @@ export function rangedCL(ctx: Ctx, a: Combatant, d: Combatant, aimedAt: Location
   const dimRanged = lightMod(ctx, a);
   if (dimRanged) mods.push(dimRanged);
   if (a.aimBonus) mods.push({ label: 'aiming', value: a.aimBonus });
+  if (w.def.quality?.cl) mods.push({ label: w.def.quality.label, value: w.def.quality.cl });
   if (aimedAt) mods.push({ label: `aim ${LOCATION_NAMES[aimedAt].toLowerCase()}`, value: -5 });
   if (hasCondition(d, r, 'prone')) mods.push({ label: 'target on the ground', value: -squares(a.pos, d.pos, ctx.state.grid) + 1 });
   if (ctx.rules.windMs) mods.push({ label: 'wind', value: -ctx.rules.windMs });

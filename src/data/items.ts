@@ -1,4 +1,5 @@
 import type { DamageKind, ItemDef, WeaponGroup } from '../engine/types';
+import { addToDice, parseQuality } from './quality';
 
 /**
  * Weapons and shields – combat-rules §16. Damage values are from Krigarens Handbok (KP/SP split);
@@ -158,9 +159,31 @@ export function isIron(def: ItemDef): boolean {
 }
 
 export function itemDef(id: string): ItemDef {
-  const d = ITEMS[id];
+  const d = ITEMS[id] ?? qualityVariant(id);
   if (!d) throw new Error(`Unknown item "${id}"`);
   return d;
+}
+
+/** Build (and register) a quality variant `<id>~<quality>` of a weapon or shield (data/quality.ts). */
+function qualityVariant(id: string): ItemDef | undefined {
+  const { base, quality } = parseQuality(id);
+  const b = ITEMS[base];
+  if (!b || !quality || base === id) return undefined;
+  const sharp = b.damageKind !== 'blunt';
+  const dmg = quality.id === 'mithril' && !sharp ? 0 : b.kind === 'shield' ? 0 : quality.damage;
+  const v: ItemDef = {
+    ...b,
+    id,
+    name: `${b.name} (${quality.label})`,
+    sv: `${b.sv} (${quality.label})`,
+    kp: addToDice(b.kp, dmg),
+    bv: b.bv === null ? null : b.bv + quality.bv,
+    weight: Math.round(b.weight * quality.weight * 10) / 10,
+    base,
+    quality: { id: quality.id, label: quality.label, cl: quality.cl },
+  };
+  ITEMS[id] = v;
+  return v;
 }
 
 // ---------------------------------------------------------------------------

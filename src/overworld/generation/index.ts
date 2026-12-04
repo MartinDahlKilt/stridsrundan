@@ -3,6 +3,7 @@ import { Rng, hash32 } from '../world/rng';
 import { WORLD_SIZES, type WorldData, type WorldSizeId } from '../world/types';
 import { applyCultureToBiomes, placeRealms, type GenCtx } from './realms';
 import { placeMasters } from './masters';
+import { placeSmiths } from './smiths';
 import { nameRegions } from './regions';
 import { buildRoads } from './roads';
 import { placeSites } from './sites';
@@ -44,6 +45,7 @@ export function generateWorld(seed: number, size: WorldSizeId = 'large'): WorldD
   const { region, regions } = nameRegions(ctx, realms, new Rng(hash32(seed, 5)));
   // Masters last, on their own random stream, so adding them changes nothing else in a world.
   const masters = placeMasters(ctx, realms, sites, new Rng(hash32(seed, 6)));
+  const smiths = placeSmiths(ctx, realms, sites, new Rng(hash32(seed, 8)));
   const siteAt = new Map<number, number>();
   sites.forEach((s, k) => siteAt.set(s.tile, k));
   return {
@@ -68,6 +70,7 @@ export function generateWorld(seed: number, size: WorldSizeId = 'large'): WorldD
     sites,
     regions,
     masters,
+    smiths,
     neighbours: nb,
     siteAt,
   };

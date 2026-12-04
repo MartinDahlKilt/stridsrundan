@@ -12,6 +12,7 @@ import {
   dayOf,
   hourOfDay,
   type GeoRegion,
+  type InvItem,
   type LogTone,
   type PartyMember,
   type Realm,
@@ -29,7 +30,9 @@ import {
   burden,
   equip,
   itemName,
+  isSized,
   itemValue,
+  listPrice,
   lootFrom,
   marketShare,
   newAnimal,
@@ -38,6 +41,8 @@ import {
   unequip,
   type InvItemRef,
 } from './gear';
+import { forgeDays, variantId } from './smithy';
+import type { QualityId } from '../../data/quality';
 import { convertEp, earnEp, epSleepNeed, skillInfo, skillName, withImprovements, type Raise } from './experience';
 import { lesson, weekRolls, weeklyCost, type TrainingPlan } from './training';
 import { MARCH_FORAGE_HOURS, MARCH_SLOWDOWN, fishBlocked, huntBlocked, huntRoles, rollFishing, rollHunt, type ForageResult } from './foraging';
@@ -515,6 +520,39 @@ export class OverworldGame {
     if (!m || this.state.encounter) return;
     unequip(this, m, what);
     this.changed();
+  }
+
+  /**
+   * Buy from a smith (simulation/smithy.ts). Body armour is made to measure for `forMemberId`. Quality work takes
+   * time (house rule: a week for master work, two for eminent and mithril); the company boards in town meanwhile.
+   * With `equipNow` the piece goes straight onto the member, otherwise into the pack.
+   */
+  buyFromSmith(smithId: string, kind: 'weapon' | 'armour', def: string, quality: QualityId | null, forMemberId: string, equipNow: boolean): boolean {
+    const st = this.state;
+    const p = st.party;
+    const smith = this.world.smiths.find((s) => s.id === smithId);
+    const m = p.members.find((x) => x.id === forMemberId);
+    if (!smith || !m || st.encounter || p.aboard) return false;
+    const id = variantId(def, quality);
+    const price = listPrice(kind, id);
+    const days = forgeDays(quality);
+    const upkeep = days * (12 * p.members.length) + this.stabling(days);
+    if (p.gold < price + upkeep) return false;
+    p.gold -= price + upkeep;
+    const sheet = this.sheetOf(m)!;
+    const it: InvItem = { uid: `i${st.nextId++}`, kind, def: id, ...(kind === 'armour' && isSized(def) ? { size: sheet.attributes.STO } : {}) };
+    if (days) {
+      this.log(`${smith.name} sets to work on ${itemName(it)}. The company waits ${days} days in town (${upkeep} sm board and stabling).`, 'settlement');
+      this.fed = true;
+      for (let d = 0; d < days && !st.encounter; d++) this.passTime(24, true);
+      this.fed = false;
+      p.hunger = 0;
+    }
+    (st.inventory ??= []).push(it);
+    this.log(`You buy ${itemName(it)} from ${smith.name} for ${price} sm.`, 'settlement');
+    if (equipNow) equip(this, m, it);
+    this.changed();
+    return true;
   }
 
   /** Stabling for the animals for some nights (III 3584–3590). */
