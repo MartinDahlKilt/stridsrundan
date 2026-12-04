@@ -45,6 +45,7 @@ const BLOCK = [
   'azog', 'bolg', 'gorbag', 'shagrat', 'lugburz', 'gorgoroth', 'udun', 'orodruin', 'cirith', 'umbar', 'amroth', 'imladris', 'esgaroth',
   'beorn', 'radagast', 'silmar', 'arwen', 'eowyn', 'faramir', 'boromir', 'denethor', 'theoden', 'grishn', 'ugluk', 'tharbad', 'bree',
   'helmsdeep', 'weathertop', 'lindon', 'mithlond', 'caradhras', 'ered', 'ossiriand', 'dagorlad', 'ithilien', 'anorien', 'dale',
+  'berlin', 'london', 'paris', 'boston', 'oxford',
 ];
 const BLOCK_EXACT = new Set(['misty mountains', 'grey mountains', 'iron hills', 'white mountains', 'blue mountains', 'ash mountains', 'dead marshes', 'brown lands', 'old forest', 'greenwood', 'lone mountain', 'golden wood', 'grey havens', 'black gate', 'dark tower', 'lonely mountain']);
 
@@ -65,6 +66,21 @@ export function word(rng: Rng, tongue: Tongue): string {
     if (allowed(w)) return w;
   }
   return rng.pick(s.pre) + rng.pick(s.end);
+}
+
+const PERSON_MEN = {
+  pre: ['Ald', 'Bran', 'Cad', 'Ed', 'Gar', 'Hal', 'Os', 'Ran', 'Wil', 'Bert', 'Ead', 'God', 'Leof', 'Sig', 'Wulf', 'Al', 'Ber', 'Cyn', 'Hild', 'Ros'],
+  end: ['ric', 'win', 'mund', 'bert', 'wald', 'helm', 'gar', 'ard', 'wyn', 'frith', 'ston', 'ward', 'a', 'gyth', 'run', 'lin'],
+};
+
+/** A personal name: Men get Anglo-Norse names; the other tongues' words already sound like names. */
+export function personName(rng: Rng, tongue: Tongue): string {
+  if (tongue !== 'men') return word(rng, tongue);
+  for (let i = 0; i < 20; i++) {
+    const n = rng.pick(PERSON_MEN.pre) + rng.pick(PERSON_MEN.end);
+    if (allowed(n)) return n;
+  }
+  return 'Aldric';
 }
 
 /** A name not already used (`used` is updated). */

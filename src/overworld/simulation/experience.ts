@@ -2,6 +2,8 @@ import { CSPELLS } from '../../data/creation/spells';
 import { cumulative, spellBaseCost } from '../../data/creation/tables';
 import { classifySkills, skillDef } from '../../data/skills';
 import { SPELLS } from '../../data/spells';
+import { ITEMS } from '../../data/items';
+import { weaponFV } from '../../engine/character';
 import { baseChance } from '../../engine/skill';
 import type { CharacterSheet, SkillUse } from '../../engine/types';
 import type { Rng } from '../world/rng';
@@ -45,6 +47,8 @@ export interface SkillInfo {
   costNext: number | null;
 }
 
+export const SCHOOL_NAMES = { elemental: 'Elementarmagi', animism: 'Animism', mentalism: 'Mentalism' } as const;
+
 const BASE: Record<Exclude<SkillCategory, 'spell'>, number> = { primary: 2, profession: 3, secondary: 5 };
 
 /** EP to raise a skill with this base cost from FV `fv` to `fv + 1` (the multiplier table, I 1640). */
@@ -61,13 +65,18 @@ export function withImprovements(sheet: CharacterSheet, improved: Record<string,
   const skills = { ...sheet.skills };
   const techniques = { ...(sheet.techniques ?? {}) };
   const spells = sheet.magic ? { ...sheet.magic.spells } : null;
+  const schools: Partial<Record<'elemental' | 'animism' | 'mentalism', number>> | null = sheet.magic ? { ...sheet.magic.schools } : null;
   for (const [key, n] of Object.entries(improved)) {
-    if (key.startsWith('spell:')) {
+    if (key.startsWith('school:')) {
+      const id = key.slice(7) as 'elemental' | 'animism' | 'mentalism';
+      if (schools) schools[id] = (schools[id] ?? 0) + n;
+    } else if (key.startsWith('spell:')) {
       if (spells) spells[key.slice(6)] = (spells[key.slice(6)] ?? 0) + n;
     } else if (key.startsWith('tech:')) techniques[key.slice(5)] = (techniques[key.slice(5)] ?? 0) + n;
     else {
       const def = skillDef(key);
-      const start = skills[key] ?? (def?.kind === 'primary' && def.attribute ? baseChance(sheet.attributes[def.attribute]) : 0);
+      // Unlearned: primary skills start at the base chance, weapons at half the best FV in their group (§2.7).
+      const start = skills[key] ?? (def?.kind === 'primary' && def.attribute ? baseChance(sheet.attributes[def.attribute]) : ITEMS[key] ? weaponFV(sheet, key) : 0);
       skills[key] = start + n;
     }
   }
@@ -75,12 +84,22 @@ export function withImprovements(sheet: CharacterSheet, improved: Record<string,
     ...sheet,
     skills,
     ...(sheet.techniques || Object.keys(techniques).length ? { techniques } : {}),
-    ...(sheet.magic && spells ? { magic: { ...sheet.magic, spells } } : {}),
+    ...(sheet.magic && spells ? { magic: { ...sheet.magic, spells, schools: schools ?? sheet.magic.schools } } : {}),
   };
 }
 
 /** Category, FV and costs of one skill on a sheet; null if it can't improve by use (not known, category B …). */
 export function skillInfo(sheet: CharacterSheet, key: string): SkillInfo | null {
+  if (key.startsWith('school:')) {
+    // Magiskola (III 65): secondary, INT; a profession skill for magicians. Raised only by a teacher (III 446).
+    const id = key.slice(7) as 'elemental' | 'animism' | 'mentalism';
+    const fv = sheet.magic?.schools[id];
+    if (fv === undefined) return null;
+    const prof = sheet.profession === 'wizard' || sheet.profession === 'archmage';
+    const base = prof ? 3 : 5;
+    const cap = prof ? null : sheet.attributes.INT;
+    return { key, name: SCHOOL_NAMES[id], fv, category: prof ? 'profession' : 'secondary', base, cap, costNext: cap !== null && fv >= cap ? null : stepCost(base, fv) };
+  }
   if (key.startsWith('spell:')) {
     const id = key.slice(6);
     const fv = sheet.magic?.spells[id];
@@ -109,6 +128,30 @@ export function skillInfo(sheet: CharacterSheet, key: string): SkillInfo | null 
 /** A skill name for the log (Swedish, as on the character sheet). */
 export function skillName(sheet: CharacterSheet, key: string): string {
   return skillInfo(sheet, key)?.name ?? skillDef(key)?.sv ?? key;
+}
+
+/**
+ * Skill info for training: also for a skill the student doesn't have yet (learnt from FV 0 – secondary skills,
+ * spells and schools can be taught, I 4532). Null if it can't be taught to this character at all.
+ */
+export function trainInfo(sheet: CharacterSheet, key: string): SkillInfo | null {
+  const known = skillInfo(sheet, key);
+  if (known) return known;
+  if (key.startsWith('spell:') || key.startsWith('school:')) {
+    if (!sheet.magic) return null;
+    return skillInfo(withImprovements(sheet, { [key]: 0 }), key);
+  }
+  if (!skillDef(key)) return null;
+  // A weapon not yet learnt starts at half the best FV in its group (§2.7); anything else at 0.
+  return skillInfo({ ...sheet, skills: { ...sheet.skills, [key]: ITEMS[key] ? weaponFV(sheet, key) : 0 } }, key);
+}
+
+/** Training can never raise a skill above the attribute it is based on (I 4495–4499); spells have no limit. */
+export function trainingCap(sheet: CharacterSheet, key: string): number | null {
+  if (key.startsWith('spell:')) return null;
+  if (key.startsWith('school:')) return sheet.attributes.INT;
+  const def = skillDef(key);
+  return def?.attribute ? sheet.attributes[def.attribute] : null;
 }
 
 export interface EpGain {
@@ -153,7 +196,7 @@ export interface Raise {
  * Turn EP into FV (after a week's rest): for every skill, buy FV while the EP last and the cap allows. Bonus
  * points placed on skills (`bonus`) are added first. Changes `member.ep` and `member.improved`.
  */
-export function convertEp(member: PartyMember, baseSheet: CharacterSheet, bonus: Record<string, number> = {}): Raise[] {
+export function convertEp(member: PartyMember, baseSheet: CharacterSheet, bonus: Record<string, number> = {}, only?: string): Raise[] {
   member.ep ??= {};
   member.improved ??= {};
   for (const [k, n] of Object.entries(bonus)) {
@@ -163,6 +206,7 @@ export function convertEp(member: PartyMember, baseSheet: CharacterSheet, bonus:
   }
   const raises: Raise[] = [];
   for (const skill of Object.keys(member.ep)) {
+    if (only && skill !== only) continue;
     let sheet = withImprovements(baseSheet, member.improved);
     const start = skillInfo(sheet, skill);
     if (!start) continue;

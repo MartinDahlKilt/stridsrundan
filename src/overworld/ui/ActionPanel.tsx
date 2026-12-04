@@ -11,6 +11,7 @@ const GROUPS: [ServiceGroup, string][] = [
   ['rest', 'Rest'],
   ['market', 'Market'],
   ['contracts', 'Contracts'],
+  ['masters', 'Masters'],
   ['hire', 'Hire companions'],
   ['travel', 'Passage'],
   ['lore', 'Lore'],
@@ -30,10 +31,12 @@ interface Props {
   onCamp: (mode: 'camp' | 'roster') => void;
   /** Open the week-of-rest dialog (turn experience into skill values) at a site. */
   onTrain: (site: Site) => void;
+  /** Open the training dialog for a master. */
+  onMaster: (masterId: string) => void;
 }
 
 /** Context: where the company stands, what can be done here, and the selected place on the map. */
-export function ActionPanel({ game, selected, travelling, onTravel, onHalt, onContinue, onNewChronicle, onCamp, onTrain }: Props) {
+export function ActionPanel({ game, selected, travelling, onTravel, onHalt, onContinue, onNewChronicle, onCamp, onTrain, onMaster }: Props) {
   const st = game.state;
   const p = st.party;
   if (st.gameOver) {
@@ -71,6 +74,7 @@ export function ActionPanel({ game, selected, travelling, onTravel, onHalt, onCo
   const run = (sv: Service) => {
     if (!site) return;
     if (sv.id === 'train') return onTrain(site);
+    if (sv.id.startsWith('master:')) return onMaster(sv.id.slice(7));
     perform(game, site, sv.id);
   };
 

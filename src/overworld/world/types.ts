@@ -47,7 +47,8 @@ export type SiteKind =
   | 'orcCamp'
   | 'stronghold'
   | 'banditCamp'
-  | 'ferry';
+  | 'ferry'
+  | 'academy';
 
 export interface Site {
   id: string;
@@ -65,6 +66,28 @@ export interface Site {
   /** The other landing of a ferry. */
   ferryTo?: string;
   description: string;
+}
+
+/**
+ * A master who teaches (I 4532–4561): FV 17 or more in what they teach and INT 13+. Their race and trade follow
+ * the land they live in. Magic masters live only in remote wizards' towers; weapon academies (KH 2791) sit in
+ * secluded places.
+ */
+export interface Master {
+  id: string;
+  name: string;
+  race: 'human' | 'elf' | 'dwarf' | 'halfelf';
+  /** Trade, e.g. "Fencing master", "Wizard of the elements". */
+  title: string;
+  siteId: string;
+  INT: number;
+  KAR: number;
+  magic: boolean;
+  /** An academy (KH): priced by the year and by the student's KAR. */
+  academy: boolean;
+  /** Skill key (sheet key, `tech:<id>`, `spell:<id>`, `school:<school>`) and the master's FV. */
+  skills: { key: string; fv: number }[];
+  lore: string;
 }
 
 /** A named piece of geography (forest, mountain range, desert, sea) for map labels. */
@@ -103,6 +126,7 @@ export interface WorldData extends Dims {
   realms: Realm[];
   sites: Site[];
   regions: GeoRegion[];
+  masters: Master[];
   /** Neighbour table: neighbours[i·6 + dir], −1 off the map. */
   neighbours: Int32Array;
   /** tile → index into `sites`. */
@@ -199,6 +223,8 @@ export interface SiteState {
   lastMuster?: number;
   /** Day of last counsel/rumour purchase (once per day). */
   lastService?: number;
+  /** Day the party last asked here after masters. */
+  lastAsked?: number;
 }
 
 export type ThreatKind = 'orcWarband' | 'goblinRaiders' | 'bandits' | 'troll' | 'cultists';

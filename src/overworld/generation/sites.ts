@@ -21,6 +21,7 @@ const DESCRIPTIONS: Record<SiteKind, string[]> = {
   stronghold: ['A black fortress of jagged walls, its forges belching smoke.', 'The warlord’s citadel, ringed by spiked ditches and gibbets.'],
   banditCamp: ['An outlaw hideout in a hollow, with lookouts in the trees.', 'A camp of cut-throats and deserters preying on the roads.'],
   ferry: ['A ferry landing with a rope-hauled barge and a toll-hut.'],
+  academy: ['A weapon academy in a lonely high place. Few know the way, and the master accepts only worthy students.'],
 };
 
 const passableLand = (b: Biome) => BIOME_DEFS[b].cost !== null && !BIOME_DEFS[b].water;

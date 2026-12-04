@@ -179,6 +179,33 @@ Generating the large world (256 × 192 hexes) takes about 0.6 s, and the first m
     are placed on any skill in the training dialog.
   - **Applying raises.** Raises are kept per member (`improved`) and applied on top of the provider's sheet
     (`OverworldGame.sheetOf`). The `onExperience` and `onSkillImproved` hooks let the builder record them too.
+- **Masters** (`generation/masters.ts`, `simulation/training.ts`). Masters are rare, and their race and trade
+  follow the land:
+  - about half the cities of Men have one: fencing masters in port and river cities, knightly sword masters
+    inland, rangers in border towns
+  - a few towns have one
+  - most Dwarf-holds have one (axe, hammer or crossbow masters)
+  - most Elven havens have one (master archers, wood wardens)
+  - magic masters (elementalists) live only in about half the wizards' towers, at least one per world
+  - 1–2 weapon academies stand on remote heights at least 8 hexes from anything (KH 2802), teaching weapon
+    techniques
+
+  "Ask after masters of the art" (30 sm, in towns and cities) names the nearest master you don't know about yet.
+  - **Rules** (I 4532–4561):
+    - A master has FV 17+ and INT 13+. They teach only students more than 3 below them.
+    - Each week of training (8 h × 6 days) the student makes 2 attribute rolls. There is +1 per master FV over
+      18 and +5 for a lone student. This reads the book's "−1/−5 på slaget" as lowering the roll. Each success is
+      1 EP.
+    - Training EP become FV at once, but never above the attribute (I 4495).
+    - Fee: 150 sm a week, 300 for magic; ×1.5 if the student is of another race; ×3 for a lone student.
+      Academies charge 10 000 sm a year (about 200 a week), −5 % per KAR over 12 and +5 % per KAR under 8
+      (KH 2820).
+    - Board is 84 sm a week for everyone in the company.
+  - **Magic** (III 446, 487): magic schools (`school:<id>`) are raised only by a teacher. A spell can be learnt
+    only once the student's school FV is at least the spell's school value, and only by those with the gift.
+  - **Starting values:** new secondary skills start at 0; an unlearned weapon starts at half the best FV in its
+    group (§2.7).
+  - **After training:** the stay counts as a week's rest, so EP from the road are converted too.
 - **Money and prices.** Money is counted in silver coins (sm; 10 sm = 1 gm), like the rest of the app. Prices come
   from the price list in the basic rules (III, *Utrustning*), in `PRICES` in `simulation/settlements.ts`: a day's
   ration (*skeppsskorpor*) 2 sm, a bed in the common room (*sovsal*) 10 sm per person (8 sm in villages and mines),

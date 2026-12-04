@@ -23,7 +23,8 @@ import {
 } from '../world/types';
 import { checkRaid, planWatch, sleepNeed, suggestWatch, watchName, type WatchPlan } from './camp';
 import { bandEncounter, rollWandering, roadEvent, siteEncounter } from './encounters';
-import { convertEp, earnEp, epSleepNeed, skillName, withImprovements, type Raise } from './experience';
+import { convertEp, earnEp, epSleepNeed, skillInfo, skillName, withImprovements, type Raise } from './experience';
+import { lesson, weekRolls, weeklyCost, type TrainingPlan } from './training';
 import { MARCH_FORAGE_HOURS, MARCH_SLOWDOWN, fishBlocked, huntBlocked, huntRoles, rollFishing, rollHunt, type ForageResult } from './foraging';
 import { findRoute, isWater, stepHours, travelOpts, type Route } from './movement';
 import { compass, garrisonOf, MAX_PARTY, siteKindName, updateQuests } from './settlements';
@@ -334,6 +335,86 @@ export class OverworldGame {
     this.updateSight();
     this.changed();
     return all;
+  }
+
+  /**
+   * Train with a master for some weeks (simulation/training.ts, I 4532–4561). Fees and board are paid week by
+   * week; each student makes two attribute rolls a week for EP in the skill, which become FV as soon as there are
+   * enough (never above the attribute, and only while the master is more than 3 ahead). Training stops early if
+   * the money runs out or something happens. Afterwards the stay counts as a week's rest: everyone is healed and
+   * EP from the road are turned into FV too. Returns the number of weeks trained.
+   */
+  trainWithMaster(plan: TrainingPlan): number {
+    const st = this.state;
+    const p = st.party;
+    const master = this.world.masters.find((m) => m.id === plan.masterId);
+    if (!master || st.encounter || st.gameOver || p.aboard || !plan.lessons.length) return 0;
+    const alone = plan.lessons.length === 1;
+    const site = this.world.sites.find((s) => s.id === master.siteId)!;
+    this.log(`The company settles in at ${site.name} while ${plan.lessons.length === 1 ? 'one of you trains' : `${plan.lessons.length} of you train`} with ${master.name}, ${master.title.toLowerCase()}.`, 'settlement');
+    p.route = [];
+    let weeks = 0;
+    for (let w = 1; w <= plan.weeks; w++) {
+      const cost = weeklyCost(this, plan);
+      if (p.gold < cost) {
+        this.log(`The money runs out after ${weeks} week${weeks === 1 ? '' : 's'} – the training ends.`, 'bad');
+        break;
+      }
+      p.gold -= cost;
+      this.fed = true;
+      this.passTime(24 * 7, true);
+      this.fed = false;
+      if (st.encounter) break;
+      weeks++;
+      const lines: string[] = [];
+      for (const l of plan.lessons) {
+        const m = p.members.find((x) => x.id === l.memberId);
+        const sheet = m && this.sheetOf(m);
+        const skill = master.skills.find((s) => s.key === l.key);
+        if (!m || !sheet || !skill) continue;
+        const ls = lesson(master, sheet, l.key, skill.fv, alone);
+        if (ls.reason) {
+          lines.push(`${m.name}: ${ls.name} – ${ls.reason}`);
+          continue;
+        }
+        const r = weekRolls(this, ls);
+        m.ep ??= {};
+        m.improved ??= {};
+        m.ep[l.key] = (m.ep[l.key] ?? 0) + r.ep;
+        if (m.improved[l.key] === undefined && ls.newSkill) m.improved[l.key] = 0;
+        // Training EP become FV at once – up to the attribute, and while the master is still ahead.
+        const before = ls.studentFv;
+        for (;;) {
+          const info = skillInfo(this.sheetOf(m)!, l.key);
+          if (!info || info.costNext === null || (ls.cap !== null && info.fv >= ls.cap) || info.fv + 3 >= skill.fv || m.ep[l.key] < info.costNext) break;
+          m.ep[l.key] -= info.costNext;
+          m.improved[l.key] = (m.improved[l.key] ?? 0) + 1;
+        }
+        const after = skillInfo(this.sheetOf(m)!, l.key)?.fv ?? before;
+        if (after > before) this.characters.onSkillImproved?.(m.characterId, l.key, before, after);
+        lines.push(`${m.name}: ${ls.name} (${r.text}) +${r.ep} EP${after > before ? ` → FV ${before} → ${after}` : ''}`);
+      }
+      this.log(`Week ${w} of training – ${lines.join('; ')}.`, 'good');
+    }
+    if (weeks) {
+      // A week or more off the road counts as the rest that turns experience into skill (I 4576).
+      for (const m of p.members) {
+        m.health = 1;
+        m.psy = 1;
+        m.injuries = [];
+        m.epUsed = [];
+        const base = this.baseSheetOf(m);
+        if (!base) continue;
+        const raises = convertEp(m, base, {}).filter((r) => !plan.lessons.some((l) => l.memberId === m.id && l.key === r.skill));
+        for (const r of raises) this.characters.onSkillImproved?.(m.characterId, r.skill, r.from, r.to);
+        if (raises.length) this.log(`${m.name} also improves from experience: ${raises.map((r) => `${r.name} ${r.from} → ${r.to}`).join(', ')}.`, 'good');
+      }
+      p.hunger = 0;
+      p.hoursAwake = 0;
+    }
+    this.updateSight();
+    this.changed();
+    return weeks;
   }
 
   useHerb(memberId: string): void {

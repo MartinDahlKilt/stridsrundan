@@ -11,7 +11,7 @@ import { isWater } from './movement';
  * What the party can do at a site: inns, markets, hiring, contract boards, harbours and ferries in friendly
  * settlements; counsel at wizard towers; exploring ruins; assaulting camps; searching what has been cleared.
  */
-export type ServiceGroup = 'rest' | 'market' | 'hire' | 'contracts' | 'travel' | 'lore' | 'danger' | 'loot';
+export type ServiceGroup = 'rest' | 'market' | 'hire' | 'masters' | 'contracts' | 'travel' | 'lore' | 'danger' | 'loot';
 
 export interface Service {
   id: string;
@@ -27,6 +27,8 @@ export const MAX_PARTY = 6;
 const FRIENDLY_SETTLEMENT: SiteKind[] = ['city', 'town', 'village', 'port', 'elvenHaven', 'dwarfHold', 'mine', 'outpost'];
 const HIRING: SiteKind[] = ['city', 'town', 'port', 'elvenHaven', 'dwarfHold'];
 const BOARD: SiteKind[] = ['city', 'town', 'port', 'outpost', 'dwarfHold', 'elvenHaven'];
+
+const RACE_NAMES = { human: 'human', elf: 'elf', dwarf: 'dwarf', halfelf: 'half-elf' } as const;
 
 const KIND_NAMES: Record<SiteKind, string> = {
   city: 'City',
@@ -44,6 +46,7 @@ const KIND_NAMES: Record<SiteKind, string> = {
   stronghold: 'Orc stronghold',
   banditCamp: 'Outlaw camp',
   ferry: 'Ferry',
+  academy: 'Weapon academy',
 };
 
 export function siteKindName(s: Site): string {
@@ -154,6 +157,8 @@ export const PRICES = {
   charter: 400,
   /** Not in the list: a bundle of healing herbs. */
   herbs: 80,
+  /** A good dinner for whoever knows where the masters live. */
+  askMasters: 30,
 };
 
 function innPrice(s: Site, members: number): number {
@@ -236,6 +241,23 @@ export function servicesAt(g: OverworldGame, s: Site): Service[] {
     out.push({ id: 'counsel', group: 'lore', label: 'Seek the wizard’s counsel', detail: 'The wizard shows you the lands around from the tower’s top, names the places of note, and restores your spirits (PSY).', cost: PRICES.counsel, disabled: sst.lastService !== undefined && day - sst.lastService < 3 ? 'The wizard is not to be disturbed again so soon' : gold(PRICES.counsel) });
     out.push({ id: 'herbs', group: 'market', label: 'Buy a healing draught', cost: herbPrice(s), disabled: gold(herbPrice(s)) });
   }
+  // Masters who teach (simulation/training.ts) – the dialog handles the rest.
+  for (const m of g.world.masters.filter((x) => x.siteId === s.id))
+    out.push({
+      id: `master:${m.id}`,
+      group: 'masters',
+      label: `Train with ${m.name}`,
+      detail: `${m.title} (${RACE_NAMES[m.race]}). ${m.lore}`,
+    });
+  if ((s.kind === 'city' || s.kind === 'town' || s.kind === 'port') && !s.hostile)
+    out.push({
+      id: 'askMasters',
+      group: 'masters',
+      label: 'Ask after masters of the art',
+      detail: 'Somebody always knows of a great teacher somewhere – for the price of a good dinner.',
+      cost: PRICES.askMasters,
+      disabled: sst.lastAsked === day ? 'Nobody here knows any more today' : gold(PRICES.askMasters),
+    });
   const guarded = s.hostile || s.kind === 'ruin' || s.kind === 'barrow';
   if (guarded && !sst.cleared) {
     const enemies = garrisonOf(g, s);
@@ -309,6 +331,29 @@ export function perform(g: OverworldGame, s: Site, id: string): void {
       g.log(`${s.name} pays ${q.reward} sm for “${q.title}”.`, 'good');
       break;
     }
+    case 'askMasters': {
+      pay();
+      sst.lastAsked = dayOf(st.time);
+      const known = (m: { siteId: string }) => {
+        const site = g.world.sites.find((x) => x.id === m.siteId)!;
+        return g.siteKnown(site);
+      };
+      const cands = g.world.masters
+        .filter((m) => !known(m))
+        .map((m) => ({ m, site: g.world.sites.find((x) => x.id === m.siteId)! }))
+        .sort((a, b) => hexDistance(g.world, s.tile, a.site.tile) - hexDistance(g.world, s.tile, b.site.tile));
+      if (!cands.length) {
+        g.log('Nobody can name a master you do not already know of.', 'info');
+        break;
+      }
+      const { m, site } = cands[0];
+      (st.sites[site.id] ??= {}).rumoured = true;
+      g.revealAround(site.tile, 1);
+      g.log(`An old soldier over his ale speaks of ${m.name}, ${m.title.toLowerCase()}, at ${site.name} – ${hexDistance(g.world, s.tile, site.tile)} leagues to the ${compass(g, s.tile, site.tile)}.`, 'discovery');
+      break;
+    }
+    case 'master':
+      break; // handled by the training dialog
     case 'train':
       g.restWeek(weekPrice(s));
       break;

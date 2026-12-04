@@ -294,6 +294,23 @@ export function drawSiteIcon(c: Ctx, site: Site, x: number, y: number, s: number
       c.lineTo(x + s * 0.12, y);
       c.stroke();
       break;
+    case 'academy': {
+      // A walled monastery: a hall with a sweeping roof and a bell tower.
+      rect(c, x - s * 0.42, y - s * 0.28, s * 0.84, s * 0.28, STONE, s);
+      poly(c, [x - s * 0.5, y - s * 0.28, x - s * 0.2, y - s * 0.5, x + s * 0.2, y - s * 0.5, x + s * 0.5, y - s * 0.28], '#5a3b2a', s);
+      tower(c, x + s * 0.28, y - s * 0.02, s * 0.14, s * 0.55, '#5a3b2a', s);
+      c.strokeStyle = INK;
+      c.lineWidth = Math.max(1, s / 18);
+      c.beginPath();
+      c.moveTo(x - s * 0.12, y - s * 0.55);
+      c.lineTo(x - s * 0.12, y - s * 0.75);
+      c.moveTo(x - s * 0.2, y - s * 0.68);
+      c.lineTo(x - s * 0.04, y - s * 0.68);
+      c.moveTo(x - s * 0.2, y - s * 0.75);
+      c.lineTo(x - s * 0.04, y - s * 0.6);
+      c.stroke();
+      break;
+    }
     case 'ferry':
       c.strokeStyle = '#5b7f92';
       c.lineWidth = Math.max(1, s / 22);

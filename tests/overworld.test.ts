@@ -5,6 +5,8 @@ import { skillDef } from '../src/data/skills';
 import { fishBlocked, huntBlocked, rollHunt } from '../src/overworld/simulation/foraging';
 import { checkRaid, planWatch, suggestWatch } from '../src/overworld/simulation/camp';
 import { skillInfo, stepCost } from '../src/overworld/simulation/experience';
+import { BOARD, lesson, weeklyFee } from '../src/overworld/simulation/training';
+import type { Master } from '../src/overworld/world/types';
 import { defaultCharacterProvider } from '../src/overworld/adapters/character';
 import { createSimulatorCombatAdapter } from '../src/overworld/adapters/combat';
 import { ENEMIES } from '../src/overworld/adapters/enemies';
@@ -660,5 +662,106 @@ describe('experience (I 4477–4598)', () => {
     g.restWeek(10, { [m.id]: { sneak: 1 } }); // sneak 11 → 12: primary 2 × 2 = 4 EP
     expect(m.improved?.sneak).toBe(1);
     expect(m.bonusEp).toBe(0);
+  });
+});
+
+describe('masters (I 4532–4561, KH 2791)', () => {
+  const big = generateWorld(1234, 'large');
+
+  it('are rare, qualified, and of the race of their land', () => {
+    for (const w of [world, big]) {
+      expect(w.masters.length).toBeGreaterThan(0);
+      const settlements = w.sites.filter((s) => ['city', 'town', 'port', 'dwarfHold', 'elvenHaven'].includes(s.kind)).length;
+      expect(w.masters.length).toBeLessThan(settlements);
+      for (const m of w.masters) {
+        expect(m.INT).toBeGreaterThanOrEqual(13);
+        for (const s of m.skills) expect(s.fv).toBeGreaterThanOrEqual(17);
+        const site = w.sites.find((s) => s.id === m.siteId)!;
+        expect(site.hostile).toBe(false);
+        if (site.kind === 'dwarfHold') expect(m.race).toBe('dwarf');
+        if (site.kind === 'elvenHaven') expect(m.race).toBe('elf');
+        // Magic masters only in the wizards' towers.
+        expect(m.magic).toBe(site.kind === 'wizardTower');
+      }
+      expect(w.masters.filter((m) => m.magic).length).toBeLessThanOrEqual(w.sites.filter((s) => s.kind === 'wizardTower').length);
+      for (const a of w.sites.filter((s) => s.kind === 'academy')) {
+        expect(['hills', 'mountains']).toContain(biomeDef(w.biome[a.tile]).id);
+        expect(w.sites.filter((s) => s !== a).every((s) => hexDistance(w, s.tile, a.tile) >= 8)).toBe(true);
+      }
+    }
+  });
+
+  it('a master teaches only a student more than 3 below; training stops at the attribute', () => {
+    const master: Master = { id: 'mx', name: 'Test', race: 'human', title: 'Sword master', siteId: 'city-1', INT: 15, KAR: 10, magic: false, academy: false, skills: [], lore: '' };
+    const knight = presetById('knight'); // longsword 15
+    expect(lesson(master, knight, 'longsword', 18, false).reason).toMatch(/not more than 3/);
+    expect(lesson(master, knight, 'longsword', 19, false).reason).toBeNull();
+    // A new secondary skill can be taught from FV 0.
+    const surv = lesson(master, knight, 'survival', 18, false);
+    expect(surv.reason).toBeNull();
+    expect(surv.newSkill).toBe(true);
+    // The weekly roll is the attribute, +1 per master FV over 18, +5 alone.
+    expect(lesson(master, knight, 'longsword', 20, true).cl).toBe(knight.attributes.STY + 2 + 5);
+    const capped = { ...knight, skills: { ...knight.skills, longsword: knight.attributes.STY } };
+    expect(lesson(master, capped, 'longsword', 22, false).reason).toMatch(/above STY/);
+  });
+
+  it('spells need the school value; only casters learn magic', () => {
+    const wizard: Master = { id: 'mw', name: 'W', race: 'human', title: 'Wizard', siteId: 'x', INT: 17, KAR: 10, magic: true, academy: false, skills: [], lore: '' };
+    const pyro = presetById('pyromancer'); // elemental 16
+    expect(lesson(wizard, pyro, 'spell:freeze', 20, false).reason).toBeNull(); // FÖRFRYSA needs 15
+    const weak = { ...pyro, magic: { ...pyro.magic!, schools: { elemental: 12 } } };
+    expect(lesson(wizard, weak, 'spell:rockSwarm', 20, false).reason).toMatch(/Needs Elementarmagi 16 \(has 12\)/);
+    expect(lesson(wizard, presetById('knight'), 'spell:fire', 20, false).reason).toMatch(/gift of magic/);
+  });
+
+  it('fees follow the rules: 150 sm a week, magic 300, ×1.5 other race, ×3 alone; academies by KAR', () => {
+    const m = (o: Partial<Master>): Master => ({ id: 'm', name: 'M', race: 'human', title: '', siteId: 'x', INT: 15, KAR: 10, magic: false, academy: false, skills: [], lore: '', ...o });
+    const human = presetById('knight');
+    expect(weeklyFee(m({}), human, false)).toBe(150);
+    expect(weeklyFee(m({ race: 'dwarf' }), human, false)).toBe(225);
+    expect(weeklyFee(m({}), human, true)).toBe(450);
+    expect(weeklyFee(m({ magic: true }), human, false)).toBe(300);
+    expect(weeklyFee(m({ academy: true }), { ...human, attributes: { ...human.attributes, KAR: 15 } }, false)).toBe(170); // −15 %
+  });
+
+  it('training takes weeks, costs money and raises the skill – never above the attribute', () => {
+    const g = newGame();
+    const city = g.currentSite()!;
+    const m = g.state.party.members.find((x) => x.characterId === 'ranger')!;
+    const master: Master = { id: 'mt', name: 'Teacher', race: 'human', title: 'Ranger', siteId: city.id, INT: 16, KAR: 12, magic: false, academy: false, skills: [{ key: 'sneak', fv: 22 }, { key: 'track', fv: 22 }], lore: '' };
+    g.world.masters.push(master);
+    g.state.party.gold = 100000;
+    const t = g.state.time;
+    const weeks = g.trainWithMaster({ masterId: 'mt', lessons: [{ memberId: m.id, key: 'sneak' }], weeks: 8 });
+    expect(weeks).toBe(8);
+    expect(g.state.time).toBe(t + 8 * 168);
+    expect(g.state.party.gold).toBe(100000 - 8 * (450 + BOARD * g.state.party.members.length));
+    // SMI 15 + 4 (master 22) + 5 (alone) → CL 24: two EP a week; Smyga 11 → 12 → … costs 4, 4, 4, 6.
+    const sneak = g.sheetOf(m)!.skills.sneak;
+    expect(sneak).toBeGreaterThan(11);
+    expect(sneak).toBeLessThanOrEqual(presetById('ranger').attributes.SMI);
+    // Spåra 14 is already above INT 12: training can't raise it (I 4495).
+    expect(lesson(master, g.sheetOf(m)!, 'track', 22, true).reason).toMatch(/above INT 12/);
+    g.world.masters.pop();
+  });
+
+  it('training stops when the money runs out', () => {
+    const g = newGame();
+    const city = g.currentSite()!;
+    const m = g.state.party.members[0];
+    g.world.masters.push({ id: 'mp', name: 'P', race: 'human', title: '', siteId: city.id, INT: 16, KAR: 12, magic: false, academy: false, skills: [{ key: 'spotDanger', fv: 22 }], lore: '' });
+    g.state.party.gold = 1000;
+    expect(g.trainWithMaster({ masterId: 'mp', lessons: [{ memberId: m.id, key: 'spotDanger' }], weeks: 8 })).toBe(1);
+    g.world.masters.pop();
+  });
+
+  it('taverns can point the way to an unknown master', () => {
+    const g = OverworldGame.create({ seed: 1234, size: 'large', heroes: ['knight'] }, deps(), big);
+    const city = g.currentSite()!;
+    const unknown = () => big.masters.filter((m) => !g.siteKnown(big.sites.find((s) => s.id === m.siteId)!)).length;
+    const before = unknown();
+    perform(g, city, 'askMasters');
+    expect(unknown()).toBe(before - 1);
   });
 });
