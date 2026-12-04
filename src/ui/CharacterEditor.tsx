@@ -436,6 +436,8 @@ function listName(k: string): string {
       drawWeapon: 'Dra vapen',
       techniques: 'Vapentekniker',
       backstab: 'Anfall bakifrån',
+      survival: 'Överlevnad',
+      traps: 'Hantera fällor',
     } as Record<string, string>
   )[k];
 }

@@ -1,0 +1,616 @@
+/*
+ * The Wide Lands – overworld view. Follows the app's tabletop look: parchment panels (.sheet / .topbar from
+ * styles.css) laid over a painted map that fills the window.
+ */
+.ow {
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+.ow-shell {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+}
+.ow-top {
+  position: relative;
+  z-index: 5;
+  margin: 0;
+  border-radius: 0;
+  flex-wrap: wrap;
+}
+.ow-top .title {
+  display: flex;
+  align-items: center;
+  gap: 0.8em;
+}
+.ow-top .controls {
+  flex-wrap: wrap;
+}
+.ow-top label.small {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25em;
+  white-space: nowrap;
+}
+.ow-clock {
+  font-family: var(--text);
+  font-weight: 600;
+}
+.ow-phase {
+  display: inline-block;
+  width: 1.2em;
+  text-align: center;
+  color: var(--gold);
+}
+.ow-phase.night {
+  color: #4a5aa0;
+}
+
+.ow-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  background: #d8c79c;
+}
+.ow-map {
+  position: absolute;
+  inset: 0;
+}
+.ow-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: crosshair;
+}
+
+/* HUD columns */
+.ow-hud-left,
+.ow-hud-right {
+  position: absolute;
+  top: 10px;
+  bottom: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  pointer-events: none;
+  z-index: 2;
+}
+.ow-hud-left {
+  left: 10px;
+  width: 250px;
+  justify-content: space-between;
+}
+.ow-hud-right {
+  right: 10px;
+  width: 340px;
+}
+.ow-hud-left > *,
+.ow-hud-right > * {
+  pointer-events: auto;
+}
+.ow .sheet {
+  padding: 0.6em 0.75em;
+}
+.ow h4 {
+  margin: 0.5em 0 0.3em;
+}
+.ow-panel-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+.ow-panel-head h4 {
+  margin-top: 0;
+  flex: 1;
+}
+
+/* Party */
+.ow-party {
+  max-height: 55%;
+  overflow: auto;
+}
+.ow-members {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.ow-member {
+  border-bottom: 1px dotted var(--line);
+}
+.ow-member-row {
+  all: unset;
+  display: grid;
+  grid-template-columns: 1fr;
+  width: 100%;
+  padding: 0.25em 0;
+  cursor: pointer;
+  box-sizing: border-box;
+}
+.ow-member-row:hover .ow-member-name {
+  color: var(--accent);
+}
+.ow-member-name {
+  font-family: var(--heading);
+  font-weight: 600;
+  font-size: 0.92em;
+}
+.ow-member.down .ow-member-name {
+  color: var(--kp);
+}
+.ow-bar {
+  height: 5px;
+  margin-top: 2px;
+  background: rgba(60, 40, 20, 0.18);
+  border-radius: 3px;
+  overflow: hidden;
+}
+.ow-bar > div {
+  height: 100%;
+  background: var(--good);
+  transition: width 0.4s;
+}
+.ow-member.wounded .ow-bar.hp > div {
+  background: var(--sp);
+}
+.ow-member.down .ow-bar.hp > div {
+  background: var(--kp);
+}
+.ow-bar.psy > div {
+  background: var(--psy);
+}
+.ow-member-detail {
+  padding: 0.2em 0 0.5em;
+}
+.ow-member-actions {
+  display: flex;
+  gap: 0.4em;
+  margin-top: 0.3em;
+}
+.ow-supplies {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.4em;
+  margin-top: 0.5em;
+  font-size: 0.92em;
+}
+.ow-supplies b {
+  color: var(--gold);
+}
+.ow-sight {
+  margin-top: 0.3em;
+}
+
+/* Minimap */
+.ow-minimap canvas {
+  display: block;
+  border: 1px solid var(--parchment-edge);
+  border-radius: 2px;
+  cursor: pointer;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.3);
+}
+.ow-zoom {
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+  margin-top: 0.45em;
+}
+.ow-zoom button {
+  min-width: 2em;
+}
+.ow-zoom-track {
+  position: relative;
+  flex: 1;
+  height: 6px;
+  border-radius: 3px;
+  background: rgba(60, 40, 20, 0.2);
+}
+.ow-zoom-fill {
+  height: 100%;
+  border-radius: 3px;
+  background: linear-gradient(90deg, var(--brass), var(--gold-light));
+}
+.ow-zoom-tick {
+  position: absolute;
+  top: -3px;
+  width: 1px;
+  height: 12px;
+  background: var(--muted);
+}
+.ow-zoom-presets {
+  display: flex;
+  gap: 0.3em;
+  margin-top: 0.4em;
+}
+.ow-zoom-presets button {
+  flex: 1;
+}
+
+/* Actions */
+.ow-actions {
+  flex: 1 1 auto;
+  min-height: 140px;
+  overflow: auto;
+}
+.ow-site-head h3 {
+  margin-bottom: 0;
+}
+.ow-desc {
+  margin: 0.35em 0;
+  font-style: italic;
+}
+.ow-service-group h4 {
+  margin-top: 0.6em;
+}
+button.ow-service {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  width: 100%;
+  text-align: left;
+  margin: 0 0 0.3em;
+  padding: 0.35em 0.6em;
+  font-family: var(--text);
+  font-size: 0.95em;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.ow-cost {
+  color: var(--brass);
+  white-space: nowrap;
+}
+.ow-service-detail {
+  grid-column: 1 / -1;
+  font-weight: 400;
+  font-size: 0.86em;
+  color: var(--muted);
+}
+.ow-march {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4em;
+  margin: 0.6em 0;
+}
+.ow-forage {
+  display: flex;
+  align-items: center;
+  gap: 0.35em;
+  margin: -0.2em 0 0.6em;
+}
+.ow-forage button {
+  margin-left: 0.4em;
+}
+.ow-camp {
+  max-width: 820px;
+}
+.ow-watch {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.92em;
+  margin: 0.4em 0;
+}
+.ow-watch th {
+  text-align: left;
+  font-family: var(--heading);
+  font-size: 0.78em;
+  letter-spacing: 0.06em;
+  color: var(--brass);
+  border-bottom: 1px solid var(--line);
+  padding: 0.2em 0.4em;
+}
+.ow-watch td {
+  padding: 0.25em 0.4em;
+  border-bottom: 1px dotted var(--line);
+}
+.ow-watch tr.on td {
+  background: rgba(233, 198, 106, 0.18);
+}
+.ow-train {
+  max-width: 760px;
+}
+.ow-train-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3em;
+  margin: 0.4em 0;
+}
+.ow-train-table {
+  max-height: 340px;
+  overflow: auto;
+}
+.ow-bonus {
+  white-space: nowrap;
+}
+.ow-bonus button {
+  min-width: 1.8em;
+  padding: 0.1em 0.3em;
+  margin: 0 0.3em;
+}
+.ow-exp {
+  margin-top: 0.2em;
+}
+.ow-selected {
+  border-top: 1px solid var(--line);
+}
+.ow-route {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5em;
+}
+.ow-quests ul {
+  margin: 0;
+  padding-left: 1.1em;
+}
+.ow .good {
+  color: var(--good);
+}
+
+/* Log */
+.ow-log {
+  flex: 0 1 34%;
+  min-height: 120px;
+  display: flex;
+  flex-direction: column;
+}
+.ow-log h4 {
+  margin-top: 0;
+}
+.ow-log-body {
+  overflow: auto;
+  flex: 1;
+  font-size: 0.88em;
+  line-height: 1.3;
+}
+.ow-log-day {
+  font-family: var(--heading);
+  font-size: 0.78em;
+  letter-spacing: 0.12em;
+  color: var(--brass);
+  margin-top: 0.4em;
+  text-transform: uppercase;
+}
+.ow-log-entry {
+  padding: 0.1em 0;
+}
+.ow-log-time {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.85em;
+}
+.ow-log-entry.ow-tone-danger,
+.ow-log-entry.ow-tone-bad {
+  color: var(--seal);
+}
+.ow-log-entry.ow-tone-good {
+  color: var(--good);
+}
+.ow-log-entry.ow-tone-discovery {
+  color: #2f5f7a;
+}
+.ow-log-entry.ow-tone-combat {
+  font-weight: 600;
+}
+.ow-log-entry.ow-tone-travel {
+  font-style: italic;
+}
+
+/* Help line */
+.ow-help {
+  position: absolute;
+  left: 50%;
+  bottom: 10px;
+  transform: translateX(-50%);
+  max-width: calc(100% - 640px);
+  padding: 0.3em 0.9em;
+  border-radius: 12px;
+  background: rgba(30, 20, 10, 0.62);
+  color: #f3e6c4;
+  text-align: center;
+  z-index: 2;
+  cursor: pointer;
+}
+
+/* Menu */
+.ow-menu-wrap {
+  position: relative;
+}
+.ow-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  display: flex;
+  flex-direction: column;
+  gap: 0.35em;
+  min-width: 240px;
+  z-index: 20;
+}
+.ow-menu-info {
+  margin-bottom: 0.3em;
+}
+
+/* Modals */
+.ow-modal-back,
+.ow-busy {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(10, 6, 2, 0.45);
+  z-index: 10;
+  padding: 1em;
+}
+.ow-busy .sheet {
+  padding: 1.2em 2em;
+  text-align: center;
+}
+.ow-modal {
+  max-width: 620px;
+  width: 100%;
+  max-height: 100%;
+  overflow: auto;
+  padding: 1.2em 1.5em !important;
+}
+.ow-modal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5em;
+  margin-top: 0.9em;
+}
+.ow-encounter {
+  position: relative;
+  border-color: var(--seal);
+}
+.ow-encounter.ambush {
+  box-shadow:
+    0 0 0 3px rgba(143, 31, 23, 0.6),
+    0 10px 30px rgba(0, 0, 0, 0.6);
+}
+.ow-encounter-sigil {
+  position: absolute;
+  right: 0.6em;
+  top: 0.3em;
+  font-size: 2.4em;
+  color: var(--seal);
+  opacity: 0.7;
+}
+.ow-encounter-text {
+  font-style: italic;
+  font-size: 1.08em;
+}
+.ow-foes {
+  display: grid;
+  gap: 0.3em;
+  margin: 0.5em 0;
+}
+.ow-foe {
+  display: flex;
+  flex-direction: column;
+  padding: 0.3em 0.6em;
+  border-left: 3px solid var(--seal);
+  background: rgba(143, 31, 23, 0.06);
+}
+.ow-odds.danger {
+  color: var(--seal);
+  font-weight: 600;
+}
+.ow-odds.good {
+  color: var(--good);
+}
+.ow-outcome.victory h2 {
+  color: var(--good);
+}
+.ow-outcome.defeat h2 {
+  color: var(--seal);
+}
+.ow-fates {
+  padding-left: 1.1em;
+}
+
+/* New world */
+.ow-newworld {
+  max-width: 760px;
+}
+.ow-form-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1em;
+  margin: 0.6em 0;
+}
+.ow-form-row label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2em;
+  font-weight: 600;
+}
+.ow-seed {
+  display: flex;
+  gap: 0.3em;
+}
+.ow-seed input {
+  width: 9em;
+}
+.ow-roster {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 0.35em;
+  max-height: 300px;
+  overflow: auto;
+  padding: 0.2em;
+}
+.ow-roster-item {
+  display: flex;
+  gap: 0.4em;
+  align-items: flex-start;
+  padding: 0.35em 0.5em;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  cursor: pointer;
+}
+.ow-roster-item.on {
+  background: rgba(233, 198, 106, 0.25);
+  border-color: var(--gold);
+}
+.ow-tag {
+  margin-left: 0.4em;
+  padding: 0 0.35em;
+  font-size: 0.75em;
+  font-style: normal;
+  border-radius: 6px;
+  background: var(--team0);
+  color: #fff;
+}
+.ow-tag.hero {
+  background: var(--gold);
+}
+
+/* The battle hosted from the overworld */
+.ow-battle {
+  min-height: 100vh;
+  overflow: auto;
+}
+
+@media (max-width: 1100px) {
+  .ow-hud-right {
+    width: 290px;
+  }
+  .ow-hud-left {
+    width: 220px;
+  }
+  .ow-help {
+    display: none;
+  }
+}
+@media (max-width: 820px) {
+  .ow,
+  .ow-shell {
+    height: auto;
+    min-height: 100vh;
+  }
+  .ow-stage {
+    display: flex;
+    flex-direction: column;
+    overflow: visible;
+  }
+  .ow-map {
+    position: relative;
+    height: 62vh;
+    flex: none;
+  }
+  .ow-hud-left,
+  .ow-hud-right {
+    position: static;
+    width: auto;
+    padding: 8px;
+  }
+  .ow-party,
+  .ow-log {
+    max-height: none;
+  }
+  .ow-modal-back,
+  .ow-busy {
+    position: fixed;
+  }
+}

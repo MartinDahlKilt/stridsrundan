@@ -37,7 +37,7 @@ import {
   type ParryOption,
 } from './requests';
 import { isSuccess, outcomeLabel, raiseOutcome, rollResistance, rollSkill, SG, type SkillRoll } from './skill';
-import { active, byId, enemiesOf, hiddenFrom, inBounds, log, occupied, SQUARE_M, squares, updateAwareness, type Ctx } from './state';
+import { active, byId, enemiesOf, hiddenFrom, inBounds, log, noteSkill, occupied, SQUARE_M, squares, unarmedSkill, updateAwareness, type Ctx } from './state';
 import type { Combatant, ItemDef, Location, Pos, SlotWeapon } from './types';
 import { LOCATION_NAMES, mirror } from './types';
 
@@ -325,6 +325,7 @@ function* performAction(ctx: Ctx, c: Combatant, choice: ActionChoice): CombatGen
       const h = hideCheck(ctx, c);
       if (!h) return;
       const roll = rollSkill(ctx.dice, h.fv, h.cl, ctx.rules.heroicFumble);
+      noteSkill(ctx, c, 'hide', roll);
       const ok = isSuccess(roll.outcome);
       log(ctx, `${c.sheet.name} tries to hide${h.where}: Gömma sig CL ${h.cl}${h.note}, rolled ${roll.rolls.join('→')} – ${ok ? 'hidden from the enemy.' : outcomeLabel(roll.outcome)}.`, 'roll', 1, c.id);
       if (ok) {
@@ -424,6 +425,16 @@ interface AttackExtras {
   spearAgainstCharge?: boolean;
 }
 
+/** The skill an attack uses: the weapon's skill (keyed by item id), or brawling / martial art unarmed. */
+const weaponSkill = (c: Combatant, w: ResolvedWeapon) => (w.kind === 'item' ? w.def.id : unarmedSkill(c));
+
+/** The skill a parry uses (null for SKÖLD – the spell roll records itself – and projectile parries). */
+function parrySkill(d: Combatant, src: ParryOption['source']): string | null {
+  if (src.kind === 'item') return heldItem(d, src.hand)?.state.def ?? null;
+  if (src.kind === 'unarmed') return unarmedSkill(d);
+  return null;
+}
+
 function rollAttack(ctx: Ctx, w: ResolvedWeapon, cl: ClResult): SkillRoll {
   const chain = w.kind === 'item' && !!w.def.chain;
   const roll = rollSkill(ctx.dice, cl.fv, cl.cl, ctx.rules.heroicFumble);
@@ -503,6 +514,7 @@ function* meleeAttack(ctx: Ctx, a: Combatant, choice: AttackChoice, extras: Atta
     a.techniquesUsed.push(id);
     if (id === 'painStrike') clBonus -= 3; // the penalty applies whether or not the technique succeeds
     const roll = rollSkill(ctx.dice, fv, fv, ctx.rules.heroicFumble);
+    noteSkill(ctx, a, `tech:${id}`, roll);
     const ok = isSuccess(roll.outcome);
     techNotes.push(`${def.name} ${fv}: ${roll.roll} ${ok ? '✔' : '✘'}`);
     if (!ok) continue;
@@ -565,6 +577,7 @@ function search(ctx: Ctx, c: Combatant, alwaysOn = false): void {
   for (const h of hidden) {
     const cl = fh.fv - h.hideDiff;
     const roll = cl > 0 ? rollSkill(ctx.dice, fh.fv, cl, ctx.rules.heroicFumble) : null;
+    noteSkill(ctx, c, 'findHidden', roll);
     const found = !!roll && isSuccess(roll.outcome);
     log(
       ctx,
@@ -581,6 +594,7 @@ function search(ctx: Ctx, c: Combatant, alwaysOn = false): void {
 function darkFightingRoll(ctx: Ctx, c: Combatant): void {
   const fv = c.sheet.skills.fightInDarkness ?? 0;
   const roll = rollSkill(ctx.dice, fv, fv, ctx.rules.heroicFumble);
+  noteSkill(ctx, c, 'fightInDarkness', roll);
   const ok = isSuccess(roll.outcome);
   if (ok) c.darkFightingRound = ctx.state.round;
   log(ctx, `${c.sheet.name}: Strid i mörker ${fv}, rolled ${roll.rolls.join('→')} – ${ok ? 'fights as well as in daylight' : 'no help this round'}.`, 'roll', 2, c.id);
@@ -601,6 +615,7 @@ function sneakMove(ctx: Ctx, c: Combatant): void {
     const sn = sneakFV(c);
     const cl = fast ? sn.fv - 5 : sn.fv;
     const roll = rollSkill(ctx.dice, sn.fv, cl, ctx.rules.heroicFumble);
+    noteSkill(ctx, c, 'sneak', roll);
     const what = fast ? `sneaks at full speed: Smyga ${sn.fv}${sn.note} −5 = CL ${cl}` : `sneaks: Smyga ${sn.fv}${sn.note}`;
     if (!isSuccess(roll.outcome)) {
       // Heard: everyone who can see the spot knows where it is.
@@ -631,6 +646,7 @@ function sneakMove(ctx: Ctx, c: Combatant): void {
       const cl = Math.max(sd.floor, sd.fv - diff);
       if (cl <= 0) continue;
       const spot = rollSkill(ctx.dice, sd.fv, cl, ctx.rules.heroicFumble);
+      noteSkill(ctx, e, 'spotDanger', spot);
       if (!isSuccess(spot.outcome)) continue;
       log(ctx, `${e.sheet.name} notices ${c.sheet.name} moving: Upptäcka fara ${sd.fv}${sd.note} − ${diff} = CL ${cl}, rolled ${spot.rolls.join('→')}.`, 'roll', 1, e.id);
       c.spottedBy.push(e.id);
@@ -654,6 +670,7 @@ function sneakCheck(ctx: Ctx, a: Combatant, d: Combatant): boolean {
   const sn = sneakFV(a);
   if (sn.fv <= 0) return false;
   const sneak = rollSkill(ctx.dice, sn.fv, sn.fv, ctx.rules.heroicFumble);
+  noteSkill(ctx, a, 'sneak', sneak);
   const diff = Math.max(0, sn.fv - sneak.roll);
   if (!isSuccess(sneak.outcome)) {
     log(ctx, `${a.sheet.name} tries to steal up behind ${d.sheet.name}: Smyga ${sn.fv}${sn.note}, rolled ${sneak.rolls.join('→')} – ${outcomeLabel(sneak.outcome)}; ${d.sheet.name} hears it coming.`, 'roll', 1, a.id);
@@ -662,6 +679,7 @@ function sneakCheck(ctx: Ctx, a: Combatant, d: Combatant): boolean {
   const sd = spotDangerCL(d);
   const cl = Math.max(sd.floor, sd.fv - diff);
   const spot = rollSkill(ctx.dice, sd.fv, cl, ctx.rules.heroicFumble);
+  noteSkill(ctx, d, 'spotDanger', spot);
   const unaware = !isSuccess(spot.outcome);
   log(
     ctx,
@@ -695,6 +713,7 @@ function* strike(ctx: Ctx, a: Combatant, d: Combatant, w: ResolvedWeapon, choice
     log(ctx, `${a.sheet.name} attacks ${d.sheet.name} with ${w.name} at ${target}: automatic ${auto.outcome} (${auto.why}).`, auto.outcome === 'success' ? 'roll' : 'miss', 1, a.id);
   } else {
     roll = rollAttack(ctx, w, cl);
+    noteSkill(ctx, a, weaponSkill(a, w), roll);
     singleRoll = roll.rolls.length === 1;
     special = specialHit(ctx, roll);
     log(
@@ -760,6 +779,8 @@ function* strike(ctx: Ctx, a: Combatant, d: Combatant, w: ResolvedWeapon, choice
           log(ctx, `${d.sheet.name} tries to parry with ${parryOpt.name}: automatic failure (${autoFailParry.text}).`, 'miss', 1, d.id);
         } else {
           parryRoll = rollSkill(ctx.dice, parryOpt.cl.fv, parryOpt.cl.cl, ctx.rules.heroicFumble);
+          const ps = parrySkill(d, parryOpt.source);
+          if (ps) noteSkill(ctx, d, ps, parryRoll);
           log(
             ctx,
             `${d.sheet.name} parries with ${parryOpt.name}: ${describeCl(parryOpt.cl)}; rolled ${parryRoll.rolls.join('→')} – ${outcomeLabel(parryRoll.outcome)}.`,
@@ -882,6 +903,7 @@ function* breakWeapon(ctx: Ctx, a: Combatant, d: Combatant, w: ResolvedWeapon): 
   const cl = attackCL(ctx, a, d, w, 'wild', { label: 'break weapon', value: -6 });
   for (const cond of cl.consumes) useCondition(cond);
   const roll = rollAttack(ctx, w, cl);
+  noteSkill(ctx, a, weaponSkill(a, w), roll);
   log(ctx, `${a.sheet.name} tries to hack through ${d.sheet.name}'s ${target.def.name}: ${describeCl(cl)}; rolled ${roll.rolls.join('→')} – ${outcomeLabel(roll.outcome)}.`, isSuccess(roll.outcome) ? 'roll' : 'miss', 1, a.id);
   const pk = pairKey(a, d);
   if (!ctx.state.engaged.includes(pk)) ctx.state.engaged.push(pk);
@@ -906,6 +928,7 @@ function* throwSword(ctx: Ctx, a: Combatant, targetId: string, hand: 'main' | 'o
   a.items[w.key].status = 'thrown';
   a.hands[hand] = null;
   const roll = rollAttack(ctx, w, cl);
+  noteSkill(ctx, a, weaponSkill(a, w), roll);
   const special = specialHit(ctx, roll);
   log(ctx, `${a.sheet.name} hurls the ${w.def.name} at ${d.sheet.name}: ${describeCl(cl)}; rolled ${roll.rolls.join('→')} – ${special ? 'SPECIAL' : outcomeLabel(roll.outcome)}.`, isSuccess(roll.outcome) ? 'roll' : 'miss', 1, a.id);
   if (roll.outcome === 'fumble') return fumble(ctx, a, 'ranged');
@@ -984,6 +1007,7 @@ function* rangedAttack(ctx: Ctx, a: Combatant, targetId: string, aimedAt: Locati
     log(ctx, `${a.sheet.name} ${verb} the ${w.def.name} at ${d.sheet.name}: automatic ${auto.outcome} (${auto.why}).`, 'roll', 1, a.id);
   } else {
     roll = rollSkill(ctx.dice, cl.fv, cl.cl, ctx.rules.heroicFumble);
+    noteSkill(ctx, a, w.def.id, roll);
     singleRoll = roll.rolls.length === 1;
     special = specialHit(ctx, roll);
     log(
@@ -1112,6 +1136,8 @@ function* missileParry(ctx: Ctx, d: Combatant, answer: ParryAnswer, options: Par
   if (opt.source.kind === 'spell') return castShieldParry(ctx, d, opt.source.e, opt.source.prepared, onRoll);
   breakConcentration(ctx, d, 'parried instead');
   const pr = rollSkill(ctx.dice, opt.cl.fv, opt.cl.cl, ctx.rules.heroicFumble);
+  const ps = parrySkill(d, opt.source);
+  if (ps) noteSkill(ctx, d, ps, pr);
   log(ctx, `${d.sheet.name} tries to stop it with ${opt.name}: ${describeCl(opt.cl)}; rolled ${pr.rolls.join('→')} – ${outcomeLabel(pr.outcome)}.`, isSuccess(pr.outcome) ? 'roll' : 'miss', 1, d.id);
   onRoll?.(pr);
   if (isSuccess(pr.outcome)) {

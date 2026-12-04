@@ -34,7 +34,7 @@ export const PRESETS: CharacterSheet[] = [
     description: 'A huge northerner with a great axe and little armour. Barbarians get extra KP and SP.',
     attributes: { STY: 18, FYS: 16, SMI: 13, INT: 8, PSY: 12, KAR: 8, STO: 16 },
     handedness: 'right',
-    skills: { spotDanger: 12, findHidden: 7, greatAxe: 15, throwingAxe: 11, brawling: 11, fallTechnique: 10 },
+    skills: { spotDanger: 12, findHidden: 7, greatAxe: 15, throwingAxe: 11, brawling: 11, fallTechnique: 10, track: 9, survival: 12 },
     equipment: {
       items: { axe: { def: 'greatAxe' }, throwingAxe: { def: 'throwingAxe', count: 1 } },
       loadouts: [
@@ -158,7 +158,7 @@ export const PRESETS: CharacterSheet[] = [
     description: 'A longbow archer who shoots as long as possible, then draws a short sword.',
     attributes: { STY: 15, FYS: 13, SMI: 15, INT: 12, PSY: 12, KAR: 10, STO: 12 },
     handedness: 'right',
-    skills: { spotDanger: 14, findHidden: 13, sneak: 11, hide: 10, longbow: 15, shortSword: 12, brawling: 9, fallTechnique: 8 },
+    skills: { spotDanger: 14, findHidden: 13, sneak: 11, hide: 10, longbow: 15, shortSword: 12, brawling: 9, fallTechnique: 8, track: 14, survival: 12, traps: 10 },
     equipment: {
       items: { bow: { def: 'longbow' }, sword: { def: 'shortSword' } },
       ammo: { arrow: 20 },

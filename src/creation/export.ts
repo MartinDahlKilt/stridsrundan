@@ -22,6 +22,10 @@ const SIM_SKILL: Record<string, string> = {
   stridskonster: 'martialArt',
   fallteknik: 'fallTechnique',
   draVapen: 'drawWeapon',
+  // Wilderness skills used by the overworld (hunting, fishing, snares).
+  spara: 'track',
+  overlevnad: 'survival',
+  hanteraFallor: 'traps',
 };
 
 const SIM_MARTIAL: Record<string, string> = {

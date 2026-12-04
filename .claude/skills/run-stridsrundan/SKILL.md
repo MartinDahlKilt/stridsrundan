@@ -52,6 +52,17 @@ Stop the server:
 lsof -ti:5199 -sTCP:LISTEN | xargs -r kill
 ```
 
+## The overworld (The Wide Lands)
+
+The third front-page card. The driver has no overworld flow; drive it with a small Playwright script: click
+`button:has-text("The Wide Lands")`, fill `.ow-seed input`, click `button:has-text("Set out")`, then wait for
+`.ow-busy` to detach (about 1.3 s for the large world). In the dev server `window.__overworld` is the game and
+`window.__owRenderer` the renderer, so a script can reveal the map
+(`__overworld.state.explored.fill(1); __overworld.fogVersion++; __overworld.changed()`), move the camera
+(`__owRenderer.camera.centerOn(x, y, zoom, false)`) or raise an encounter (set `__overworld.state.encounter`, call
+`changed()`). Don't edit the save in localStorage and reload: the page's `beforeunload` autosave overwrites it.
+Headless Chromium renders the canvas in software (~20 fps); that is not representative of a real browser.
+
 ## Run (human path)
 
 `npm run dev` and open http://localhost:5173. Nothing to see headless.

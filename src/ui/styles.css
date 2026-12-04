@@ -1442,13 +1442,13 @@ button:disabled {
 
 /* Front page --------------------------------------------------------------- */
 .home {
-  max-width: 1000px;
+  max-width: 1180px;
   margin: 0 auto;
   padding: 4em 1.5em 3em;
 }
 .home-cards {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
   gap: 1.6em;
 }
 button.home-card {

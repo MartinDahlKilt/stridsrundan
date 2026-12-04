@@ -7,7 +7,18 @@ import type { Attribute, Profession } from '../engine/types';
  */
 
 /** Profession-list entries the editor knows about (beyond plain weapon skills). */
-export type ProfessionSkillKey = 'dagger' | 'staff' | 'twoWeapons' | 'martialArt' | 'fallTechnique' | 'drawWeapon' | 'techniques' | 'backstab' | 'fightInDarkness';
+export type ProfessionSkillKey =
+  | 'dagger'
+  | 'staff'
+  | 'twoWeapons'
+  | 'martialArt'
+  | 'fallTechnique'
+  | 'drawWeapon'
+  | 'techniques'
+  | 'backstab'
+  | 'fightInDarkness'
+  | 'survival'
+  | 'traps';
 
 export interface ProfessionDef {
   id: Profession;
@@ -66,7 +77,7 @@ export const PROFESSIONS: ProfessionDef[] = [
     source: 'basic',
     requires: { SMI: 14, PSY: 12 },
     weaponSkills: 1,
-    skills: ['dagger', 'staff', 'martialArt', 'drawWeapon', 'fallTechnique', 'backstab'],
+    skills: ['dagger', 'staff', 'martialArt', 'drawWeapon', 'fallTechnique', 'backstab', 'traps'],
     maxProfessionSkills: 12,
     ability: 'Backstab for double to quadruple damage – needs stealth, not in a face-off',
     abilityInSim: false,
@@ -78,7 +89,7 @@ export const PROFESSIONS: ProfessionDef[] = [
     source: 'basic',
     requires: { SMI: 16 },
     weaponSkills: 2,
-    skills: ['dagger', 'staff', 'drawWeapon', 'fallTechnique', 'backstab'],
+    skills: ['dagger', 'staff', 'drawWeapon', 'fallTechnique', 'backstab', 'traps'],
     maxProfessionSkills: 12,
     ability: 'Spend PSY for +1 CL per point (max +3)',
     abilityInSim: false,
@@ -90,7 +101,8 @@ export const PROFESSIONS: ProfessionDef[] = [
     source: 'basic',
     requires: { FYS: 12, SMI: 12, PSY: 12 },
     weaponSkills: 3,
-    skills: ['dagger', 'staff', 'fallTechnique'],
+    // Överlevnad (I 4447) and Hantera fällor (I 3177) are Utbygdsjägare profession skills.
+    skills: ['dagger', 'staff', 'fallTechnique', 'survival', 'traps'],
     maxProfessionSkills: 12,
     ability: 'Animism spells – no effect on the weapon fight',
     abilityInSim: false,
@@ -138,7 +150,7 @@ export const PROFESSIONS: ProfessionDef[] = [
     source: 'basic',
     requires: { INT: 12, PSY: 12 },
     weaponSkills: 0,
-    skills: ['dagger', 'staff'],
+    skills: ['dagger', 'staff', 'survival'],
     maxProfessionSkills: 12,
     ability: 'Healing by laying on hands – not used during the fight',
     abilityInSim: false,

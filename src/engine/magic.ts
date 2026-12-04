@@ -11,7 +11,7 @@ import { parseDice, rollDice } from './dice';
 import { availablePsy, spendPsy } from './psy';
 import { isSuccess, outcomeLabel, rollResistance, rollSkill, SG, type SkillRoll } from './skill';
 import { activeSpell } from './spellEffects';
-import { active, byId, log, metres, SQUARE_M, squares, visibleEnemiesOf, type Ctx } from './state';
+import { active, byId, log, metres, noteSkill, SQUARE_M, squares, visibleEnemiesOf, type Ctx } from './state';
 import { canSee } from './terrain';
 import type { Combatant, ItemDef, Location, MagicSchool } from './types';
 import { LOCATION_NAMES, mirror } from './types';
@@ -309,6 +309,7 @@ function castRoll(ctx: Ctx, c: Combatant, req: CastRequest, what: string, onRoll
   const cl = castingCL(ctx, c, def.id, req.e, req.suicide);
   for (const cond of cl.consumes) useCondition(cond);
   const roll = rollSkill(ctx.dice, cl.fv, cl.cl, ctx.rules.heroicFumble);
+  noteSkill(ctx, c, `spell:${def.id}`, roll);
   log(
     ctx,
     `${c.sheet.name} ${what} ${def.sv} E${req.e}: ${describeCl(cl)}; rolled ${roll.rolls.join('→')} – ${outcomeLabel(roll.outcome)}.`,

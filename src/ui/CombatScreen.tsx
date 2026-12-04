@@ -9,7 +9,28 @@ import { CombatLog } from './CombatLog';
 import { DecisionPanel, type BoardMode } from './DecisionPanel';
 import { DiceTray } from './DiceTray';
 
-export function CombatScreen({ session, config, onNewFight, onRematch }: { session: CombatSession; config: FightConfig; onNewFight: () => void; onRematch: () => void }) {
+/** Hosting the fight inside another view (the overworld): replaces Rematch/New fight with a way back. */
+export interface EmbeddedCombat {
+  title: string;
+  exitLabel: string;
+  onExit: () => void;
+  /** Let the computer play the rest of the fight for the human side. */
+  onAutoFinish: () => void;
+}
+
+export function CombatScreen({
+  session,
+  config,
+  onNewFight,
+  onRematch,
+  embedded,
+}: {
+  session: CombatSession;
+  config: FightConfig;
+  onNewFight: () => void;
+  onRematch: () => void;
+  embedded?: EmbeddedCombat;
+}) {
   const [, setTick] = useState(0);
   const refresh = useCallback(() => setTick((t) => t + 1), []);
   const [boardMode, setBoardMode] = useState<BoardMode>(null);
@@ -61,7 +82,7 @@ export function CombatScreen({ session, config, onNewFight, onRematch }: { sessi
     <div className="combat">
       <header className="topbar">
         <div className="title">
-          <span className="brand">Stridsrundan</span>
+          <span className="brand">{embedded ? embedded.title : 'Stridsrundan'}</span>
           <strong>Round {s.round || '–'}</strong>
           {s.opp > 0 && !s.over && <span className="muted"> · opportunity {s.opp}</span>}
         </div>
@@ -86,8 +107,32 @@ export function CombatScreen({ session, config, onNewFight, onRematch }: { sessi
               </select>
             </label>
           )}
-          <button onClick={onRematch}>Rematch (new seed)</button>
-          <button onClick={onNewFight}>New fight</button>
+          {embedded ? (
+            <>
+              {!s.over && (
+                <button
+                  onClick={() => {
+                    setBoardMode(null);
+                    embedded.onAutoFinish();
+                    refresh();
+                  }}
+                  title="Let the computer fight the rest of the battle for your heroes"
+                >
+                  Auto-resolve the rest
+                </button>
+              )}
+              {s.over && (
+                <button className="primary" onClick={embedded.onExit}>
+                  {embedded.exitLabel}
+                </button>
+              )}
+            </>
+          ) : (
+            <>
+              <button onClick={onRematch}>Rematch (new seed)</button>
+              <button onClick={onNewFight}>New fight</button>
+            </>
+          )}
           <span className="muted seed">seed {s.seed}</span>
         </div>
       </header>

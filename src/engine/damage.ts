@@ -8,7 +8,7 @@ import type { Yielded } from './combat';
 import { breakConcentration } from './psy';
 import { activeSpell, weaponSpellMod } from './spellEffects';
 import { rollResistance, rollSkill, SG, isSuccess } from './skill';
-import { log, type Ctx } from './state';
+import { log, noteSkill, type Ctx } from './state';
 import type { Combatant, ItemDef, Location, OutKind, TableEntry } from './types';
 import { isArm, isLeg, isLimb, LOCATION_NAMES } from './types';
 
@@ -237,6 +237,7 @@ export function* applyHit(ctx: Ctx, h: HitSpec): Generator<Yielded, void, any> {
   if (spD > d.sheet.attributes.STO && d.status === 'active') {
     const ft = d.sheet.skills.fallTechnique ?? 0;
     const roll = ft > 0 ? rollSkill(ctx.dice, ft, ft, ctx.rules.heroicFumble) : null;
+    noteSkill(ctx, d, 'fallTechnique', roll);
     if (roll && isSuccess(roll.outcome)) log(ctx, `${d.sheet.name} is knocked back but keeps balance (Fall technique ${ft}, rolled ${roll.roll}).`, 'roll', 2, d.id);
     else {
       log(ctx, `${d.sheet.name} is knocked back and loses the next action${roll ? ` (Fall technique ${ft}, rolled ${roll.roll})` : ''}.`, 'status', 2, d.id);

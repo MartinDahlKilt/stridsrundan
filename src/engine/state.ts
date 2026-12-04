@@ -5,7 +5,7 @@ import { CELL_M, cellDistance, cellMetres, type Grid } from './grid';
 import { canSee, emptyMap, movementCosts, walkable, type BattleMap } from './terrain';
 import { seededDice } from './dice';
 import { applyRuleOptions, DEFAULT_RULES, type RulesConfig } from './rules';
-import type { CharacterSheet, Combatant, CombatState, LogEntry, Pos } from './types';
+import type { CharacterSheet, Combatant, CombatState, LogEntry, Pos, SkillUse } from './types';
 
 export interface Ctx {
   state: CombatState;
@@ -68,6 +68,7 @@ export function createCombat(setups: CombatantSetup[], seed: number, rules: Part
     engaged: [],
     bloodDrawn: false,
     rolls: [],
+    skillUses: [],
   };
   return { state, dice: recordingDice(dice ?? seededDice(seed), state), rules: merged };
 }
@@ -131,6 +132,16 @@ function recordingDice(inner: Dice, state: CombatState): Dice {
 export function log(ctx: Ctx, text: string, tone: LogEntry['tone'] = 'info', depth: LogEntry['depth'] = 1, actorId?: string): void {
   const s = ctx.state;
   s.log.push({ id: s.nextLogId++, round: s.round, opp: s.opp, depth, tone, text, actorId });
+}
+
+/** Record a skill roll (for experience; see CombatState.skillUses). */
+export function noteSkill(ctx: Ctx, c: Combatant, skill: string, roll: { outcome: SkillUse['outcome'] } | null): void {
+  if (roll) ctx.state.skillUses.push({ id: c.id, skill, outcome: roll.outcome });
+}
+
+/** The skill an unarmed attack or parry uses: martial art if it's the better (or the only) one, else brawling. */
+export function unarmedSkill(c: Combatant): string {
+  return (c.sheet.skills.martialArt ?? 0) >= (c.sheet.skills.brawling ?? 0) && c.sheet.skills.martialArt ? 'martialArt' : 'brawling';
 }
 
 export function byId(ctx: Ctx, id: string): Combatant {

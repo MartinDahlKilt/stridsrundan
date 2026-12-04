@@ -581,6 +581,19 @@ export interface CombatState {
   bloodDrawn: boolean;
   /** Every die rolled, for the dice tray. */
   rolls: DieRoll[];
+  /**
+   * Every skill roll made, by whom and in which skill (sheet skill key, `tech:<id>` for a weapon technique,
+   * `spell:<id>` for a spell). Not used by the fight itself – callers (the overworld) read it to hand out
+   * experience for successful skill use.
+   */
+  skillUses: SkillUse[];
+}
+
+export interface SkillUse {
+  /** Combatant id. */
+  id: string;
+  skill: string;
+  outcome: 'perfect' | 'success' | 'failure' | 'fumble';
 }
 
 export interface DieRoll {

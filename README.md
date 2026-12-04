@@ -1,8 +1,9 @@
 # Stridsrundan – tools for Drakar och Demoner
 
-The front page offers two sections:
+The front page offers three sections:
 
 - **Character creation** – a guided, page-by-page builder following the basic rules with the advanced rules of *Krigarens*, *Magikerns* and *Tjuvar och Lönnmördares* handböcker (BP levels, 50 professions, special-ability tables, sight/hearing, every skill, spells and MH sub-schools). Remaining BP (and later EP and money) are always shown; going back and changing an earlier choice warns about the later pages it breaks and can clean them up. Export to JSON (and load it back) or send the character straight to the simulator. Rules: [docs/character-creation-rules.md](docs/character-creation-rules.md). The draft is kept in localStorage.
+- **The Wide Lands** – a persistent, procedurally generated fantasy overworld. Lead a company of heroes (presets or your own builder characters) across realms of Men, Elves, Dwarves and Orcs: explore through the fog of war, zoom from the whole continent down to a single league, travel by road, river ford, ship and ferry, rest and trade in towns, take contracts, clear camps and ruins – and fight every encounter in the combat simulator, commanding your heroes or letting it auto-resolve. Wounds, deaths, loot and cleared places persist (saved in the browser, with export/import). Details and integration points: [docs/overworld.md](docs/overworld.md).
 - **Combat simulation** – described below.
 
 ## Combat simulator
@@ -59,6 +60,14 @@ src/engine/   rules engine (pure TypeScript, no DOM)
   session.ts    drives a fight; stops when a human must decide
   rules.ts      switchable rule interpretations (see combat-rules §20)
 src/data/     weapons, armour, tables, critical and fumble tables, spells, presets
+src/overworld/ the Wide Lands overworld (see docs/overworld.md)
+  world/        types, hex geometry, biomes, seeded RNG
+  generation/   terrain, rivers, realms, sites, roads, names
+  simulation/   the overworld game: travel, fog of war, time, weather, bands, encounters, settlements
+  persistence/  save / load / export / import
+  rendering/    canvas renderer: camera, painted ground, LOD chunks, sprites, fog, atmosphere
+  ui/           OverworldScreen and its panels
+  adapters/     character and combat integration, enemy roster
 src/ui/       React UI (front page, setup screen, battlefield, decision panel, log)
   creation/     the character-creation wizard pages
 src/creation/ character builder engine: state model, derivation (BP/EP, skills, spells), validation, export

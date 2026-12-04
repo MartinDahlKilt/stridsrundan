@@ -7,6 +7,7 @@ import { CombatScreen } from './CombatScreen';
 import { CreationWizard } from './creation/CreationWizard';
 import { characterById, loadCustoms, saveCustoms, type CustomCharacter } from './customCharacters';
 import { HomeScreen } from './HomeScreen';
+import { OverworldScreen } from '../overworld/ui/OverworldScreen';
 import { SetupScreen, type FighterSetup } from './SetupScreen';
 
 export interface FightConfig {
@@ -18,7 +19,7 @@ export interface FightConfig {
   pauseAfterEachAction: boolean;
 }
 
-export type Section = 'home' | 'creation' | 'combat';
+export type Section = 'home' | 'creation' | 'combat' | 'overworld';
 
 export function App() {
   const [section, setSection] = useState<Section>('home');
@@ -66,6 +67,7 @@ export function App() {
 
   if (section === 'home') return <HomeScreen onPick={setSection} customs={customs.length} />;
   if (section === 'creation') return <CreationWizard onHome={home} onSendToSimulator={sendToSimulator} />;
+  if (section === 'overworld') return <OverworldScreen customs={customs} onHome={home} />;
   if (!fight)
     return (
       <SetupScreen
