@@ -327,6 +327,8 @@ export interface WorldState {
   camera: CameraState | null;
   /** All heroes fell – the chronicle is over. */
   gameOver: boolean;
+  /** Sheets of companions hired on the road (generated, unique to this world), by character id. */
+  companions?: Record<string, import('../../engine/types').CharacterSheet>;
   nextId: number;
 }
 

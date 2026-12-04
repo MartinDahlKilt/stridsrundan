@@ -5,6 +5,8 @@ import { centreOf, hexDistance } from '../world/hex';
 import { Rng, hash32 } from '../world/rng';
 import { dayOf, type Quest, type Site, type SiteKind } from '../world/types';
 import type { OverworldGame } from './game';
+import { raceDef } from '../../data/races';
+import { localCompanions } from './companions';
 import { previewConversion } from './experience';
 import { isWater } from './movement';
 
@@ -26,7 +28,7 @@ export interface Service {
 
 export const MAX_PARTY = 6;
 const FRIENDLY_SETTLEMENT: SiteKind[] = ['city', 'town', 'village', 'port', 'elvenHaven', 'dwarfHold', 'mine', 'outpost'];
-const HIRING: SiteKind[] = ['city', 'town', 'port', 'elvenHaven', 'dwarfHold'];
+const HIRING: SiteKind[] = ['city', 'town', 'port', 'village', 'elvenHaven', 'dwarfHold', 'mine'];
 const BOARD: SiteKind[] = ['city', 'town', 'port', 'outpost', 'dwarfHold', 'elvenHaven'];
 
 const RACE_NAMES = { human: 'human', elf: 'elf', dwarf: 'dwarf', halfelf: 'half-elf' } as const;
@@ -173,21 +175,27 @@ const rationPrice = () => PRICES.ration;
 export const weekPrice = (s: Site) => 7 * (innPrice(s, 1) + 2);
 const herbPrice = (s: Site) => Math.round(PRICES.herbs * (s.culture === 'elves' ? 0.6 : s.kind === 'wizardTower' ? 0.75 : s.kind === 'village' ? 1.25 : 1));
 
-/** Recruits on offer at a site this week. */
-export function recruitsAt(g: OverworldGame, s: Site): { id: string; name: string; professionName: string; race: string; cost: number; custom: boolean }[] {
+/**
+ * Companions for hire this week: local folk of the settlement's people and trades (simulation/companions.ts).
+ * In the big places (cities, Elven havens, Dwarf-holds) your own characters from the character builder may be
+ * found too.
+ */
+export function recruitsAt(g: OverworldGame, s: Site): { id: string; name: string; professionName: string; race: string; cost: number; custom: boolean; lore: string }[] {
   if (!HIRING.includes(s.kind) || s.hostile) return [];
   const inParty = new Set(g.state.party.members.map((m) => m.characterId));
   const fallen = new Set(g.state.fallen.map((f) => f.name));
-  const all = g.characters.list().filter((c) => !inParty.has(c.id) && !fallen.has(c.name));
-  const rng = new Rng(hash32(g.world.seed, siteIndex(g, s), week(g.state.time), 9));
-  // Characters from the builder are always available in cities; the rest is a rotating selection.
-  const customs = all.filter((c) => c.custom);
-  const presets = rng.shuffle(all.filter((c) => !c.custom)).slice(0, s.kind === 'city' ? 6 : 3);
-  const elvish = s.culture === 'elves';
-  return [...(s.kind === 'city' || elvish ? customs : customs.slice(0, 2)), ...presets].flatMap((c) => {
-    const sheet = g.characters.sheet(c.id);
-    return sheet ? [{ id: c.id, name: c.name, professionName: c.professionName, race: c.race, cost: hireCost(sheet), custom: c.custom }] : [];
-  });
+  const local = localCompanions(g, s).map((c) => ({ id: c.id, name: c.name, professionName: c.professionName, race: raceDef(c.race).name, cost: hireCost(c), custom: false, lore: c.description }));
+  const big = s.kind === 'city' || s.kind === 'elvenHaven' || s.kind === 'dwarfHold';
+  const own = big
+    ? g.characters
+        .list()
+        .filter((c) => c.custom && !inParty.has(c.id) && !fallen.has(c.name))
+        .flatMap((c) => {
+          const sheet = g.characters.sheet(c.id);
+          return sheet ? [{ id: c.id, name: c.name, professionName: c.professionName, race: c.race, cost: hireCost(sheet), custom: true, lore: c.description }] : [];
+        })
+    : [];
+  return [...local, ...own];
 }
 
 export function servicesAt(g: OverworldGame, s: Site): Service[] {
@@ -232,7 +240,7 @@ export function servicesAt(g: OverworldGame, s: Site): Service[] {
         id: `hire:${r.id}`,
         group: 'hire',
         label: `Hire ${r.name}`,
-        detail: `${r.race} ${r.professionName}${r.custom ? ' (from the character builder)' : ''}`,
+        detail: `${r.race} ${r.professionName}${r.custom ? ' – your own character from the builder' : ` – ${r.lore}`}`,
         cost: r.cost,
         disabled: p.members.length >= MAX_PARTY ? 'The company is full (6)' : gold(r.cost),
       });
@@ -369,7 +377,9 @@ export function perform(g: OverworldGame, s: Site, id: string): void {
       break;
     case 'hire': {
       pay();
-      g.recruit(arg);
+      const local = localCompanions(g, s).find((c) => c.id === arg);
+      if (local) g.hireCompanion(local);
+      else g.recruit(arg);
       break;
     }
     case 'charter': {

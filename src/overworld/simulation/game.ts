@@ -196,15 +196,26 @@ export class OverworldGame {
   // Party
   // -------------------------------------------------------------------------------------------------------
 
+  /** A character's sheet: a companion hired on the road, or from the character provider. */
+  characterSheet(id: string): CharacterSheet | null {
+    return this.state.companions?.[id] ?? this.characters.sheet(id);
+  }
+
+  /** Hire a companion met on the road: their sheet is kept in the save from now on. */
+  hireCompanion(sheet: CharacterSheet): void {
+    (this.state.companions ??= {})[sheet.id] = sheet;
+    this.recruit(sheet.id);
+  }
+
   /** The member's sheet with the skills raised through experience. */
   sheetOf(m: PartyMember): CharacterSheet | null {
-    const s = this.characters.sheet(m.characterId);
+    const s = this.characterSheet(m.characterId);
     return s ? withImprovements(s, m.improved) : null;
   }
 
   /** The sheet as the character provider has it (without overworld raises). */
   baseSheetOf(m: PartyMember): CharacterSheet | null {
-    return this.characters.sheet(m.characterId);
+    return this.characterSheet(m.characterId);
   }
 
   private sheets(): CharacterSheet[] {
@@ -231,7 +242,7 @@ export class OverworldGame {
   }
 
   recruit(characterId: string, quiet = false): void {
-    const sheet = this.characters.sheet(characterId);
+    const sheet = this.characterSheet(characterId);
     const p = this.state.party;
     if (!sheet || p.members.length >= MAX_PARTY || p.members.some((m) => m.characterId === characterId)) return;
     p.members.push({

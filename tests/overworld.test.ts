@@ -6,6 +6,9 @@ import { fishBlocked, huntBlocked, rollHunt } from '../src/overworld/simulation/
 import { checkRaid, planWatch, suggestWatch } from '../src/overworld/simulation/camp';
 import { skillInfo, stepCost } from '../src/overworld/simulation/experience';
 import { BOARD, lesson, weeklyFee } from '../src/overworld/simulation/training';
+import { localCompanions, makeCompanion } from '../src/overworld/simulation/companions';
+import { Rng } from '../src/overworld/world/rng';
+import { simulate } from '../src/engine/session';
 import type { Master } from '../src/overworld/world/types';
 import { defaultCharacterProvider } from '../src/overworld/adapters/character';
 import { createSimulatorCombatAdapter } from '../src/overworld/adapters/combat';
@@ -775,5 +778,53 @@ describe('rest a week and train – the service tells whether a raise is ready',
     g.state.party.members.find((m) => m.characterId === 'ranger')!.ep = { track: 6 };
     expect(train().label).toMatch(/ready to improve/);
     expect(train().detail).toMatch(/Ranger: Spåra 14 → 15/);
+  });
+});
+
+describe('companions for hire', () => {
+  const big = generateWorld(1234, 'large');
+  const game = () => OverworldGame.create({ seed: 1234, size: 'large', heroes: ['knight'] }, deps(), big);
+
+  it('every generated companion is a valid character the simulator can fight with', () => {
+    const r = new Rng(5);
+    for (const race of ['human', 'elf', 'dwarf', 'halfling', 'halfelf', 'halforc', 'duck'] as const)
+      for (const trade of ['warrior', 'soldier', 'barbarian', 'ranger', 'thief', 'mariner', 'knight', 'swashbuckler', 'bountyHunter', 'healer', 'bard', 'wizard']) {
+        const c = makeCompanion(`t-${race}-${trade}`, race, trade, 2, r);
+        expect(() => createCombatant(c, 'x', 0, 'ai', { x: 0, y: 0 })).not.toThrow();
+      }
+    const a = makeCompanion('a', 'dwarf', 'warrior', 2, r);
+    const b = makeCompanion('b', 'human', 'ranger', 2, r);
+    const ctx = simulate([{ sheet: a, team: 0, controller: 'ai' }, { sheet: b, team: 1, controller: 'ai' }], 3);
+    expect(ctx.state.over).toBe(true);
+  }, 60000);
+
+  it('are of the local people: dwarves in the holds, elves in the havens, many races in the cities', () => {
+    const g = game();
+    const races = (kind: string) =>
+      big.sites
+        .filter((s) => s.kind === kind)
+        .flatMap((s) => [0, 1, 2, 3].flatMap((w) => ((g.state.time = w * 168), localCompanions(g, s))))
+        .map((c) => c.race);
+    const holds = races('dwarfHold');
+    expect(holds.filter((r) => r === 'dwarf').length).toBeGreaterThan(holds.length * 0.7);
+    const havens = races('elvenHaven');
+    expect(havens.every((r) => r === 'elf' || r === 'halfelf')).toBe(true);
+    expect(new Set(races('city')).size).toBeGreaterThanOrEqual(4);
+  });
+
+  it('presets are not for hire; hired companions are kept in the save', () => {
+    const g = game();
+    const city = g.currentSite()!;
+    const offers = servicesAt(g, city).filter((s) => s.id.startsWith('hire:'));
+    expect(offers.length).toBeGreaterThan(0);
+    expect(offers.every((s) => s.id.startsWith('hire:local-'))).toBe(true);
+    g.state.party.gold = 10000;
+    perform(g, city, offers[0].id);
+    const hired = g.state.party.members[1];
+    expect(hired.characterId).toBe(offers[0].id.slice(5));
+    expect(servicesAt(g, city).some((s) => s.id === offers[0].id)).toBe(false);
+    const back = deserialise(JSON.stringify(serialise(g.state)));
+    const g2 = new OverworldGame(big, back, deps());
+    expect(g2.sheetOf(g2.state.party.members[1])?.name).toBe(hired.name);
   });
 });
